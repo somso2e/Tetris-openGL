@@ -1,22 +1,79 @@
 #include "game.hpp"
 
-void Game::Init() {
-    Renderer::Init2D();
+const glm::vec2 Game::NextPieceCoords_(
+    HeldPieceCoords_.x + MainMapCoords_.x + NUM_OF_CELLS_W * CellSize_,
+    (windowHeight - NEXT_TETROMINOES_COUNT * 3 * CellSize_) / 2);
 
-    EmptyCellTextureID_ = Renderer::LoadTexture("res/textures/EmptyCell.png");
-    GridTextureID_ = Renderer::LoadTexture("res/textures/Grid.png");
+const glm::vec2 Game::ScoreWindowCoords_(HeldPieceCoords_.x,
+                                         windowHeight - HeldPieceCoords_.y -
+                                             4 * CellSize_);
+const glm::vec2 Game::MainMapCoords_(
+    (windowWidth - CellSize_ * NUM_OF_CELLS_W) / 2, 0.0f);
+const glm::vec2 Game::HeldPieceCoords_(
+    (MainMapCoords_.x - 4 * CellSize_) / 2,
+    (windowHeight - NEXT_TETROMINOES_COUNT * 3 * CellSize_) / 2);
+const float Game::PauseButtonSize_ = windowHeight / 8.0f;
+
+const glm::vec2 Game::PauseButtonCoords_ =
+    glm::vec2(windowWidth / 2.0f, windowHeight / 2.0f) -
+    glm::vec2(PauseButtonSize_ / 2.0f, PauseButtonSize_);
+
+const glm::vec2 Game::SettingsBoxSize_ =
+    glm::vec2(windowHeight / MAX_VISIBLE_SETTINGS_ * 7,
+              windowHeight / MAX_VISIBLE_SETTINGS_);
+const glm::vec2 Game::SettingsBoxCoords_ =
+    glm::vec2(windowWidth / 2.0f - SettingsBoxSize_.x, 0.0f);
+
+const std::vector<Game::Tetromino> Game::TETROMINOES{
+    Game::Tetromino{{{Point(-1, 0), Point(0, 0), Point(1, 0), Point(2, 0)}},
+                    Game::Color::Cyan,
+                    Game::TetrominoType::I,
+                    Point(4, 1)},
+    Game::Tetromino{{{Point(0, -1), Point(1, -1), Point(0, 0), Point(1, 0)}},
+                    Game::Color::Yellow,
+                    Game::TetrominoType::O,
+                    Point(4, 1)},
+    Game::Tetromino{{{Point(-1, -1), Point(-1, 0), Point(0, 0), Point(1, 0)}},
+                    Game::Color::Blue,
+                    Game::TetrominoType::J,
+                    Point(4, 1)},
+    Game::Tetromino{{{Point(1, -1), Point(-1, 0), Point(0, 0), Point(1, 0)}},
+                    Game::Color::Orange,
+                    Game::TetrominoType::L,
+                    Point(4, 1)},
+    Game::Tetromino{{{Point(0, -1), Point(-1, 0), Point(0, 0), Point(1, 0)}},
+                    Game::Color::Magenta,
+                    Game::TetrominoType::T,
+                    Point(4, 1)},
+    Game::Tetromino{{{Point(0, -1), Point(1, -1), Point(-1, 0), Point(0, 0)}},
+                    Game::Color::Green,
+                    Game::TetrominoType::S,
+                    Point(4, 1)},
+    Game::Tetromino{{{Point(-1, -1), Point(0, -1), Point(0, 0), Point(1, 0)}},
+                    Game::Color::Red,
+                    Game::TetrominoType::Z,
+                    Point(4, 1)},
+};
+Game::Game(Renderer *renderer)
+    : Renderer_(renderer) {
+    Renderer_->Init2D();
+
+    EmptyCellTextureID_ = Renderer_->LoadTexture("res/textures/EmptyCell.png");
+    GridTextureID_ = Renderer_->LoadTexture("res/textures/Grid.png");
     PauseButtonTextureID_ =
-        Renderer::LoadTexture("res/textures/PauseButton.png");
-    ArrowUpTextureID_ = Renderer::LoadTexture("res/textures/ArrowUp.png");
-    ArrowDownTextureID_ = Renderer::LoadTexture("res/textures/ArrowDown.png");
+        Renderer_->LoadTexture("res/textures/PauseButton.png");
+    ArrowUpTextureID_ = Renderer_->LoadTexture("res/textures/ArrowUp.png");
+    ArrowDownTextureID_ = Renderer_->LoadTexture("res/textures/ArrowDown.png");
 
-    SmallText_.Init("res/fonts/SourceCodePro-Regular.ttf", 128);
-    BigText_.Init("res/fonts/SourceCodePro-Regular.ttf", 400);
+    SmallText_ = new Text(Renderer_);
+    BigText_ = new Text(Renderer_);
+    SmallText_->Init("res/fonts/SourceCodePro-Regular.ttf", 128);
+    BigText_->Init("res/fonts/SourceCodePro-Regular.ttf", 400);
     Settings::init();
 
     InitMembers();
 }
- 
+
 void Game::InitMembers() {
     // Initilize all class member variables
     // This function is again called when the game restarts
@@ -34,7 +91,7 @@ void Game::InitMembers() {
     LockDownTimer_ = timeNow;
 
     // Initial piece falling speed
-    FallSpeed_ = 1.0; // sec
+    FallSpeed_ = 1.0;  // sec
 
     NextQueue_ = {};
 
@@ -158,7 +215,7 @@ void Game::Update() {
             CanSwap_ = true;
             // Permenantly append the active Tetromino to the map
             for (auto const &piece : ActiveTetromino_.blocks) {
-                point blocks = piece + ActiveTetromino_.pos;
+                Point blocks = piece + ActiveTetromino_.pos;
                 Map_.at(blocks.x).at(blocks.y) = ActiveTetromino_.color;
             }
             // shift next queue by one
@@ -182,13 +239,13 @@ void Game::Update() {
         while (MoveTetromino(ghost, Movement::Down))
             ;
         for (const auto &block : ghost.blocks) {
-            point pos = block + ghost.pos;
+            Point pos = block + ghost.pos;
             DisplayMap_.at(pos.x).at(pos.y) = Color::Gray;
         }
 
         // Append the active tetromino to the display map
         for (auto const &block : ActiveTetromino_.blocks) {
-            point pos = block + ActiveTetromino_.pos;
+            Point pos = block + ActiveTetromino_.pos;
             DisplayMap_.at(pos.x).at(pos.y) = ActiveTetromino_.color;
         }
 
@@ -196,7 +253,7 @@ void Game::Update() {
         NextPiecesMap_ = {{Color::Empty}};
         for (auto i = 0; i < NEXT_TETROMINOES_COUNT; i++) {
             for (const auto &block : NextQueue_.at(i).blocks) {
-                point pos = block + point(1, 1 + 3 * i);
+                Point pos = block + Point(1, 1 + 3 * i);
                 NextPiecesMap_.at(pos.x).at(pos.y) = NextQueue_.at(i).color;
             }
         }
@@ -205,7 +262,7 @@ void Game::Update() {
         Color heldColor = FirstSwap_ ? Color::Empty
                                      : TETROMINOES.at(HeldTetrominoType_).color;
         for (const auto &block : TETROMINOES.at(HeldTetrominoType_).blocks) {
-            point pos = block + point(1, 1);
+            Point pos = block + Point(1, 1);
             HeldPieceMap_.at(pos.x).at(pos.y) = heldColor;
         }
         for (auto y = 0; y < NUM_OF_CELLS_H; y++) {
@@ -280,7 +337,7 @@ void Game::Restart() {
 
 bool Game::HasCollied(Tetromino tetromino) {
     for (auto const &piece : tetromino.blocks) {
-        point blocks = piece + tetromino.pos;
+        Point blocks = piece + tetromino.pos;
         // If x and y coords are out of bound
         // or if the cell in the map is a color other than gray AKA it's
         // occupied
@@ -306,79 +363,83 @@ Game::Tetromino Game::GenerateTetromino() {
 bool Game::MoveTetromino(Tetromino &tetromino, Movement movement) {
     // Offsets applied when rotating tetrominoes based on the official "Super
     // Rotation System" Offsets for J, L, S, T and Z Tetrominoes
-    static const std::vector<std::array<point, 5>> OFFSETS_JLSTZ{{
-        {point(0, 0), point(0, 0), point(0, 0), point(0, 0),
-         point(0, 0)}, // Rotation state 0
-        {point(0, 0), point(+1, 0), point(+1, +1), point(0, -2),
-         point(+1, -2)}, // Rotation state R
-        {point(0, 0), point(0, 0), point(0, 0), point(0, 0),
-         point(0, 0)}, // Rotation state 2
-        {point(0, 0), point(-1, 0), point(-1, 1), point(0, -2),
-         point(-1, -2)} // Rotation state L
+    static const std::vector<std::array<Point, 5>> OFFSETS_JLSTZ{{
+        {Point(0, 0), Point(0, 0), Point(0, 0), Point(0, 0),
+         Point(0, 0)},  // Rotation state 0
+        {Point(0, 0), Point(+1, 0), Point(+1, +1), Point(0, -2),
+         Point(+1, -2)},  // Rotation state R
+        {Point(0, 0), Point(0, 0), Point(0, 0), Point(0, 0),
+         Point(0, 0)},  // Rotation state 2
+        {Point(0, 0), Point(-1, 0), Point(-1, 1), Point(0, -2),
+         Point(-1, -2)}  // Rotation state L
     }};
     // Offsets for I Tetromino
-    static const std::vector<std::array<point, 5>> OFFSETS_I{{
-        {point(0, 0), point(-1, 0), point(+2, 0), point(-1, 0),
-         point(+2, 0)}, // Rotation state 0
-        {point(-1, 0), point(0, 0), point(0, 0), point(0, -1),
-         point(0, +2)}, // Rotation state R
-        {point(-1, -1), point(+1, -1), point(-2, -1), point(+1, 0),
-         point(-2, 0)}, // Rotation state 2
-        {point(0, -1), point(0, -1), point(0, -1), point(0, -1),
-         point(0, +2)} // Rotation state L
+
+    static const std::vector<std::array<Point, 5>> OFFSETS_I{{
+        {Point(0, 0), Point(-1, 0), Point(+2, 0), Point(-1, 0),
+         Point(+2, 0)},  // Rotation state 0
+        {Point(-1, 0), Point(0, 0), Point(0, 0), Point(0, -1),
+         Point(0, +2)},  // Rotation state R
+        {Point(-1, -1), Point(+1, -1), Point(-2, -1), Point(+1, 0),
+         Point(-2, 0)},  // Rotation state 2
+        {Point(0, -1), Point(0, -1), Point(0, -1), Point(0, -1),
+         Point(0, +2)}  // Rotation state L
     }};
 
     Tetromino original = tetromino;
     switch (movement) {
         using enum TetrominoType;
         using enum Movement;
-    case Right:
-        tetromino.pos.x++;
-        break;
+        case Right:
+            tetromino.pos.x++;
+            break;
 
-    case Left:
-        tetromino.pos.x--;
-        break;
+        case Left:
+            tetromino.pos.x--;
+            break;
 
-    case Down:
-        tetromino.pos.y++;
-        break;
-    default:
-        if (tetromino.type != O) {
-            switch (movement) {
-
-            case RotateR:
-                tetromino.rotation = (++tetromino.rotation % 4 + 4) % 4;
-                for (auto &piece : tetromino.blocks) {
-                    piece = point(-piece.y, +piece.x);
+        case Down:
+            tetromino.pos.y++;
+            break;
+        default:
+            if (tetromino.type != O) {
+                switch (movement) {
+                    case RotateR:
+                        tetromino.rotation = (++tetromino.rotation % 4 + 4) % 4;
+                        for (auto &piece : tetromino.blocks) {
+                            piece = Point(-piece.y, +piece.x);
+                        }
+                        break;
+                    case RotateL:
+                        tetromino.rotation = (--tetromino.rotation % 4 + 4) % 4;
+                        for (auto &piece : tetromino.blocks) {
+                            piece = Point(+piece.y, -piece.x);
+                        }
+                        break;
+                    case Rotate2:
+                        tetromino.rotation =
+                            ((tetromino.rotation += 2) % 4 + 4) % 4;
+                        for (auto &piece : tetromino.blocks) {
+                            piece = Point(-piece.x, -piece.y);
+                        }
+                        break;
+                    default:
+                        break;
                 }
-                break;
-            case RotateL:
-                tetromino.rotation = (--tetromino.rotation % 4 + 4) % 4;
-                for (auto &piece : tetromino.blocks) {
-                    piece = point(+piece.y, -piece.x);
+                auto &offsetArray =
+                    tetromino.type == I ? OFFSETS_I : OFFSETS_JLSTZ;
+                for (int i = 0; i < 5; i++) {
+                    auto offset = offsetArray.at(original.rotation).at(i) -
+                                  offsetArray.at(tetromino.rotation).at(i);
+                    tetromino.pos = original.pos + offset;
+                    //	Check for collision with each offset.
+                    //	Return with the first offset that didn't collied
+                    auto collision = HasCollied(tetromino);
+                    if (!collision) {
+                        return true;
+                    }
                 }
-                break;
-            case Rotate2:
-                tetromino.rotation = ((tetromino.rotation += 2) % 4 + 4) % 4;
-                for (auto &piece : tetromino.blocks) {
-                    piece = point(-piece.x, -piece.y);
-                }
-                break;
             }
-            auto &offsetArray = tetromino.type == I ? OFFSETS_I : OFFSETS_JLSTZ;
-            for (int i = 0; i < 5; i++) {
-                auto offset = offsetArray.at(original.rotation).at(i) -
-                              offsetArray.at(tetromino.rotation).at(i);
-                tetromino.pos = original.pos + offset;
-                //	Check for collision with each offset.
-                //	Return with the first offset that didn't collied
-                auto collision = HasCollied(tetromino);
-                if (!collision) {
-                    return true;
-                }
-            }
-        }
     }
 
     auto collision = HasCollied(tetromino);
@@ -426,16 +487,18 @@ void Game::UpdateHighScore() {
     auto &j = Settings::Json.at("high scores");
     if (GameMode_ == GameMode::Classic) {
         auto records = j.at("classic").get<std::vector<int>>();
-        auto it =
-            std::upper_bound(records.begin(), records.end(), Score_,
-                             [](auto &lhs, auto &rhs) { return lhs > rhs; });
+        auto it = std::upper_bound(records.begin(), records.end(), Score_,
+                                   [](auto &lhs, auto &rhs) {
+                                       return lhs > rhs;
+                                   });
         records.insert(it, Score_);
         j["classic"] = records;
     } else if (GameMode_ == GameMode::FourtyLines) {
         auto records = j.at("fourty lines").get<std::vector<float>>();
-        auto it =
-            std::upper_bound(records.begin(), records.end(), ElapsedTime_,
-                             [](auto &lhs, auto &rhs) { return lhs < rhs; });
+        auto it = std::upper_bound(records.begin(), records.end(), ElapsedTime_,
+                                   [](auto &lhs, auto &rhs) {
+                                       return lhs < rhs;
+                                   });
         records.insert(it, ElapsedTime_);
         j["fourty lines"] = records;
     }
@@ -444,36 +507,20 @@ void Game::UpdateHighScore() {
 
 glm::vec4 Game::GetColor(Color color) {
     using enum Color;
-    switch (color) {
-    case Empty:
-        return glm::vec4(0.0f);
-    case White:
-        return glm::vec4(1.0f);
-    case Gray:
-        return glm::vec4(0.65f, 0.65f, 0.65f, 1.0f);
-    case Yellow:
-        return glm::vec4(1.0f, 1.0f, 0.0f, 1.0f);
-    case Green:
-        return glm::vec4(0.0f, 1.0f, 0.0f, 1.0f);
-    case Orange:
-        return glm::vec4(1.0f, 0.6f, 0.0f, 1.0f);
-    case Cyan:
-        return glm::vec4(0.4f, 1.0f, 0.8f, 1.0f);
-    case Magenta:
-        return glm::vec4(1.0f, 0.0f, 1.0f, 1.0f);
-    case Pink:
-        return glm::vec4(1.0f, 0.4f, 0.7f, 1.0f);
-    case Red:
-        return glm::vec4(1.0f, 0.0f, 0.0f, 1.0f);
-    case Blue:
-        return glm::vec4(0.0f, 0.3f, 1.0f, 1.0f);
-    case Gray1:
-        return glm::vec4(0.129f, 0.129f, 0.129f, 1.0f);
-    case Gray2:
-        return glm::vec4(0.16f, 0.16f, 0.16f, 1.0f);
-    case Gray3:
-        return glm::vec4(0.3f, 0.35f, 0.35f, 1.0f);
-    default:
-        return glm::vec4(1.0f);
-    }
+    static const std::map<Color, glm::vec4> colorMap = {
+        {Empty, glm::vec4(0.0f)},
+        {White, glm::vec4(1.0f)},
+        {Gray, glm::vec4(0.65f, 0.65f, 0.65f, 1.0f)},
+        {Yellow, glm::vec4(1.0f, 1.0f, 0.0f, 1.0f)},
+        {Green, glm::vec4(0.0f, 1.0f, 0.0f, 1.0f)},
+        {Orange, glm::vec4(1.0f, 0.6f, 0.0f, 1.0f)},
+        {Cyan, glm::vec4(0.4f, 1.0f, 0.8f, 1.0f)},
+        {Magenta, glm::vec4(1.0f, 0.0f, 1.0f, 1.0f)},
+        {Pink, glm::vec4(1.0f, 0.4f, 0.7f, 1.0f)},
+        {Red, glm::vec4(1.0f, 0.0f, 0.0f, 1.0f)},
+        {Blue, glm::vec4(0.0f, 0.3f, 1.0f, 1.0f)},
+        {Gray1, glm::vec4(0.129f, 0.129f, 0.129f, 1.0f)},
+        {Gray2, glm::vec4(0.16f, 0.16f, 0.16f, 1.0f)},
+        {Gray3, glm::vec4(0.3f, 0.35f, 0.35f, 1.0f)}};
+    return colorMap.at(color);
 }

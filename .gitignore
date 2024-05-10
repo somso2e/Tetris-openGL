@@ -9,3 +9,4 @@ Tetris.vcxproj.user
 /.vscode
 /.vs
 /dependencies.txt
+.cache/

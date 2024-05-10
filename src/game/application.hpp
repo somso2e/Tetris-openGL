@@ -1,16 +1,24 @@
 #pragma once
 #include "engine/error.hpp"
 #include "game/game.hpp"
+
 #include <chrono>
 #include <thread>
-namespace Application {
-	int Run();
-	void Shutdown();
-	void SetIcon(const char* iconFilePath);
+class Application {
+public:
+    Application();
+    ~Application();
+    int Run();
+    void Shutdown();
 
-	void key_callback(GLFWwindow* window, int key, int scancode, int action, int mods);
-	void window_size_callback(GLFWwindow* window, int width, int height);
+private:
+    void SetIcon(const char *iconFilePath);
 
-	extern Game Tetris;
-	extern GLFWwindow* window;
-}
+    void key_callback(GLFWwindow *window, int key, int scancode, int action,
+                      int mods);
+    void window_size_callback(GLFWwindow *window, int width, int height);
+
+    Game *Tetris_;
+    Renderer* Renderer_;
+    GLFWwindow *window;
+};

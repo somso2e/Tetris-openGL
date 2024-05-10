@@ -2,11 +2,11 @@
 
 #define _DEBUG
 int main() {
-    int init = Application::Run();
-    if (init) {
+    Application app;
+    if (app.Run()) {
         return -1;
     }
+    app.Shutdown();
 
-    Application::Shutdown();
     return 0;
 }
