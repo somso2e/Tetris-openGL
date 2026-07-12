@@ -1,22 +1,22 @@
 #ifndef SHADER_HPP
 #define SHADER_HPP
 
-#include "common.hpp"
+#include <glad/glad.h>
+#include <glm/glm.hpp>
 
-#include <glm/gtc/type_ptr.hpp>
-
+#include <string>
 class Shader {
 public:
-    unsigned int ID;
+    unsigned int id;
 
-    void Compile(std::string vertexFile, std::string fragmentFile);
-    void SetMatrix4(const char *name, glm::mat4 matrix);
-    void SetUniform1iv(const char *name, GLsizei count, const GLint *value);
-    void Use();
+    void compile(std::string vertexFile, std::string fragmentFile);
+    void setMatrix4(const char *name, glm::mat4 matrix);
+    void setUniform1iv(const char *name, GLsizei count, const GLint *value);
+    void use();
     void Delete();
 
 private:
-    unsigned int CompileSourceFile(unsigned int type, const char *source);
-    std::string GetShaderFileContent(const std::string &filepath);
+    unsigned int compileSourceFile(unsigned int type, const char *source);
+    std::string getShaderFileContent(const std::string &filepath);
 };
 #endif

@@ -1,7 +1,12 @@
 #include "error.hpp"
+
+#include "utils.hpp"
+
+#include <format>
 void GLAPIENTRY MessageCallback(GLenum source, GLenum type, GLuint id,
                                 GLenum severity, GLsizei length,
                                 const GLchar *message, const void *userParam) {
+    (void)id, (void)length, (void)userParam;
     std::string sourceEnum, typeEnum, severityEnum;
     switch (source) {
         case GL_DEBUG_SOURCE_API:
@@ -66,9 +71,9 @@ void GLAPIENTRY MessageCallback(GLenum source, GLenum type, GLuint id,
             severityEnum = "NOTIFICATION";
             break;
     }
-    auto str = "GL CALLBACK: [" + typeEnum + "] Source:" + sourceEnum +
-               " Severity:" + severityEnum + " Message:" + message;
-    log(str);
+    utils::log(
+        std::format("GL CALLBACK: [{}] Source: | Severity: {}| Message: {}",
+                    typeEnum, sourceEnum, severityEnum, message));
     if (severity != GL_DEBUG_SEVERITY_NOTIFICATION) {
         //#ifdef __MSC_VER_
         //				__debugbreak();
@@ -105,6 +110,6 @@ void _glCheckErrors(const char *filename, int line) {
     while ((err = glGetError()) != GL_NO_ERROR) {
         auto str = "[ERORR] (" + std::string(glGetErrorString(err)) +
                    "): " + filename + ":" + std::to_string(line);
-        log(str);
+        utils::log(str);
     }
 }

@@ -1,0 +1,27 @@
+Checks: '-*,readability-identifier-naming'
+CheckOptions:
+  # Classes: UpperCaseCamelCase (CamelCase)
+  - { key: readability-identifier-naming.ClassCase, value: CamelCase }
+  - { key: readability-identifier-naming.StructCase, value: CamelCase }
+
+  # Constants: SNAKE_CASE_ALL_CAPS (UPPER_CASE)
+  # - { key: readability-identifier-naming.ConstantCase, value: UPPER_CASE }
+  - { key: readability-identifier-naming.GlobalConstantCase, value: UPPER_CASE }
+  - { key: readability-identifier-naming.MacroDefinitionCase, value: UPPER_CASE }
+
+  # Member Functions: all lowerCaseCamelCase (camelBack)
+  - { key: readability-identifier-naming.MethodCase, value: camelBack }
+
+  # Members (Private, Protected, Public): m_MemberName
+  # Hungarian prefixes typically prepend to CamelCase parts
+  - { key: readability-identifier-naming.PublicMemberCase, value: camelBack}
+  - { key: readability-identifier-naming.PublicMemberPrefix, value: ''}
+  - { key: readability-identifier-naming.PrivateMemberCase, value: CamelCase }
+  - { key: readability-identifier-naming.PrivateMemberPrefix, value: m_ }
+  - { key: readability-identifier-naming.ProtectedMemberCase, value: CamelCase }
+  - { key: readability-identifier-naming.ProtectedMemberPrefix, value: m_ }
+
+  # All other variables: normal lowerCaseCamelCase (camelBack)
+  - { key: readability-identifier-naming.VariableCase, value: camelBack }
+  - { key: readability-identifier-naming.ParameterCase, value: camelBack }
+  - { key: readability-identifier-naming.LocalVariableCase, value: camelBack }

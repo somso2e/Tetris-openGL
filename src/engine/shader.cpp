@@ -1,70 +1,77 @@
 #include "shader.hpp"
 
-void Shader::Compile(std::string vertexFile, std::string fragmentFile) {
-    ID = glCreateProgram();
-    std::string vertexCode = GetShaderFileContent(vertexFile);
-    std::string fragmentCode = GetShaderFileContent(fragmentFile);
+#include "utils.hpp"
+
+#include <GLFW/glfw3.h>
+#include <glm/gtc/type_ptr.hpp>
+
+#include <sstream>
+void Shader::compile(std::string vertexFile, std::string fragmentFile) {
+    id = glCreateProgram();
+    std::string vertexCode = getShaderFileContent(vertexFile);
+    std::string fragmentCode = getShaderFileContent(fragmentFile);
     unsigned int vertexShader =
-        CompileSourceFile(GL_VERTEX_SHADER, vertexCode.c_str());
+        compileSourceFile(GL_VERTEX_SHADER, vertexCode.c_str());
     unsigned int fragmentShader =
-        CompileSourceFile(GL_FRAGMENT_SHADER, fragmentCode.c_str());
-    glAttachShader(ID, vertexShader);
-    glAttachShader(ID, fragmentShader);
-    glLinkProgram(ID);
-    glValidateProgram(ID);
+        compileSourceFile(GL_FRAGMENT_SHADER, fragmentCode.c_str());
+    glAttachShader(id, vertexShader);
+    glAttachShader(id, fragmentShader);
+    glLinkProgram(id);
+    glValidateProgram(id);
     glDeleteShader(vertexShader);
     glDeleteShader(fragmentShader);
 }
 
-unsigned int Shader::CompileSourceFile(unsigned int type, const char *source) {
-    unsigned int ID = glCreateShader(type);
-    glShaderSource(ID, 1, &source, nullptr);
-    glCompileShader(ID);
+unsigned int Shader::compileSourceFile(unsigned int type, const char *source) {
+    unsigned int id = glCreateShader(type);
+    glShaderSource(id, 1, &source, nullptr);
+    glCompileShader(id);
     int result;
-    glGetShaderiv(ID, GL_COMPILE_STATUS, &result);
+    glGetShaderiv(id, GL_COMPILE_STATUS, &result);
 
     if (result == GL_FALSE) {
         int length;
-        glGetShaderiv(ID, GL_INFO_LOG_LENGTH, &length);
+        glGetShaderiv(id, GL_INFO_LOG_LENGTH, &length);
         // char* message = (char*)_malloca(length * sizeof(char));
         char message[length];
-        glGetShaderInfoLog(ID, length, &length, message);
-        log("[ERROR](Shader)Failed to compile " +
+        glGetShaderInfoLog(id, length, &length, message);
+        utils::log(
+            "[ERROR](Shader) Failed to compile " +
             std::string(type == GL_VERTEX_SHADER ? "vertex " : "fragment ") +
             message);
-        glDeleteShader(ID);
+        glDeleteShader(id);
         return 0;
     }
 
-    return ID;
+    return id;
 }
 
-void Shader::SetMatrix4(const char *name, glm::mat4 matrix) {
-    Use();
-    glUniformMatrix4fv(glGetUniformLocation(ID, name), 1, false,
+void Shader::setMatrix4(const char *name, glm::mat4 matrix) {
+    use();
+    glUniformMatrix4fv(glGetUniformLocation(id, name), 1, false,
                        glm::value_ptr(matrix));
 }
 
-void Shader::SetUniform1iv(const char *name, GLsizei count,
+void Shader::setUniform1iv(const char *name, GLsizei count,
                            const GLint *value) {
-    Use();
-    auto loc = glGetUniformLocation(ID, name);
+    use();
+    auto loc = glGetUniformLocation(id, name);
     glUniform1iv(loc, count, value);
 }
 
-void Shader::Use() {
-    glUseProgram(ID);
+void Shader::use() {
+    glUseProgram(id);
 }
 
 void Shader::Delete() {
-    glDeleteProgram(ID);
+    glDeleteProgram(id);
 }
 
-std::string Shader::GetShaderFileContent(const std::string &filepath) {
+std::string Shader::getShaderFileContent(const std::string &filepath) {
     std::ifstream file(filepath);
     if (!file.good()) {
-        log(std::string("[ERROR](Shader) Shader File ") + filepath +
-            " does not exist.");
+        utils::log(std::string("[ERROR](Shader) Shader File ") + filepath +
+                   " does not exist.");
     }
     std::stringstream buffer;
     buffer << file.rdbuf();
