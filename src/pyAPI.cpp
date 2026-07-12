@@ -34,6 +34,10 @@ PYBIND11_MODULE(Tetris, m) {
                                &core::TetrisLogic::getTotalLinesCleared)
         .def_readwrite("seeded_mode", &core::TetrisLogic::seededMode)
         .def_readwrite("seed", &core::TetrisLogic::seed)
+        .def_property_readonly("next_queue", &core::TetrisLogic::getNextQueue)
+        .def_property_readonly("can_swap", &core::TetrisLogic::isFirstSwap)
+        .def_property_readonly("held_tetromino_type",
+                               &core::TetrisLogic::getHeldTetrominoType)
         .def_property(
             "debug_out",
             [](const core::TetrisLogic &) {
@@ -83,6 +87,15 @@ PYBIND11_MODULE(Tetris, m) {
         .value("hard_drop", core::Movement::HARD_DROP)
         .export_values();
 
+    py::enum_<AppState>(m, "AppState")
+        .value("MAIN_MENU", AppState::MAIN_MENU)
+        .value("ACTIVE", AppState::ACTIVE)
+        .value("PAUSE", AppState::PAUSE)
+        .value("GAME_OVER", AppState::GAME_OVER)
+        .value("YOU_WON", AppState::YOU_WON)
+        .value("COUNT_DOWN", AppState::COUNT_DOWN)
+        .export_values();
+
     py::class_<Application> app(m, "Application");
     app.def(py::init<>())
         .def("start", &Application::start)
@@ -90,5 +103,6 @@ PYBIND11_MODULE(Tetris, m) {
         .def("update", &Application::update)
         .def("shutdown", &Application::shutdown)
         .def("is_running", &Application::isRunning)
-        .def_readwrite("logic", &Application::logic);
+        .def_readwrite("logic", &Application::logic)
+        .def_readwrite("state", &Application::state);
 }
