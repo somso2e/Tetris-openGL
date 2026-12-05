@@ -1,46 +1,43 @@
 cmake_minimum_required(VERSION 3.16)
-project(tetris VERSION 0.1.0)
+project(tetris VERSION 0.1.0 LANGUAGES C CXX)
 
-set(CMAKE_CXX_STANDARD 20)
-set(CMAKE_CXX_STANDARD "${CMAKE_CXX_STANDARD} -Wall -Wextra -Werror")
+option(TETRIS_BUILD_PYTHON "Build the tetris Python module" OFF)
 
-find_package(OpenGL REQUIRED)
-find_package(glm REQUIRED)
-find_package(Freetype REQUIRED)
-find_package(ZLIB REQUIRED)
+# Everything lands next to each other in the build folder: the executable,
+# libengine, the Python modules and res/
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 
-add_executable(
-    tetris
-    ${ZLIB_TEST_SOURCES}
-    dependencies/glad/src/glad.c
-    src/engine/error.cpp
-    src/engine/renderer.cpp
-    src/engine/shader.cpp
-    src/engine/stb.cpp
-    src/game/application.cpp
-    src/game/game.cpp
-    src/game/gameRender.cpp
-    src/game/main.cpp
-    src/game/memoryReplay.cpp
-    src/game/processInput.cpp
-    src/game/settings.cpp)
+add_subdirectory(engine)
 
-set(CMAKE_INCLUDE_CURRENT_DIR ON)
+file(GLOB_RECURSE TETRIS_SOURCES CONFIGURE_DEPENDS
+    ${CMAKE_SOURCE_DIR}/src/*.cpp
+    ${CMAKE_SOURCE_DIR}/src/*.hpp)
+list(FILTER TETRIS_SOURCES EXCLUDE REGEX ".*/src/Main\\.cpp$")
+list(FILTER TETRIS_SOURCES EXCLUDE REGEX ".*/pytetris\\.cpp$")
 
-if(ZLIB_FOUND)
-    include_directories(${ZLIB_INCLUDE_DIRS})
+# The game without main(), shared by the executable and the Python module
+add_library(tetris_game STATIC ${TETRIS_SOURCES})
+set_target_properties(tetris_game PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_include_directories(tetris_game PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(tetris_game PUBLIC engine)
+
+add_executable(tetris ${CMAKE_SOURCE_DIR}/src/Main.cpp)
+target_link_libraries(tetris PRIVATE tetris_game)
+
+add_custom_target(tetris_resources
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        ${CMAKE_SOURCE_DIR}/res/ ${CMAKE_BINARY_DIR}/res/)
+add_dependencies(tetris tetris_resources)
+
+if(TETRIS_BUILD_PYTHON)
+    find_package(Python COMPONENTS Interpreter Development REQUIRED)
+    find_package(pybind11 CONFIG REQUIRED)
+
+    pybind11_add_module(tetris_python ${CMAKE_SOURCE_DIR}/src/game/pytetris.cpp)
+    set_target_properties(tetris_python PROPERTIES OUTPUT_NAME tetris)
+    target_link_libraries(tetris_python PRIVATE tetris_game)
+    # Defined in engine/CMakeLists.txt
+    engine_add_python_stubs(tetris_python tetris)
+    add_dependencies(tetris_python tetris_resources)
 endif()
-
-include_directories(${OPENGL_INCLUDE_DIRS})
-include_directories(${FREETYPE_INCLUDE_DIR_ft2build})
-include_directories(dependencies/ dependencies/glad/include/ ./src/)
-
-target_link_libraries(tetris glfw)
-target_link_libraries(tetris OpenGL::GL)
-target_link_libraries(tetris ${FREETYPE_LIBRARY})
-target_link_libraries(tetris ${ZLIB_LIBRARIES})
-
-add_custom_command(
-    TARGET tetris
-    POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/res/ $<TARGET_FILE_DIR:tetris>/res/)

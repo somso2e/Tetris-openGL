@@ -9,8 +9,13 @@ make          # compile libs
 make install  # install libs & headers
 
 
-mkdir dependencies/stb/
-wget https://raw.githubusercontent.com/nothings/stb/master/stb_image.h -P ./dependencies/stb
+mkdir engine/dependencies/stb/
+wget https://raw.githubusercontent.com/nothings/stb/master/stb_image.h -P ./engine/dependencies/stb
 
-mkdir dependencies/nlohmann
-wget https://raw.githubusercontent.com/nlohmann/json/develop/single_include/nlohmann/json.hpp -P ./dependencies/nlohmann
+mkdir engine/dependencies/nlohmann
+wget https://raw.githubusercontent.com/nlohmann/json/develop/single_include/nlohmann/json.hpp -P ./engine/dependencies/nlohmann
+
+# Python modules (cmake -DENGINE_BUILD_PYTHON=ON -DTETRIS_BUILD_PYTHON=ON)
+sudo apt install python3-dev pybind11-dev
+pip install numpy   # needed at runtime by the tetris module's grids
+pip install pybind11-stubgen   # writes engine.pyi / tetris.pyi for autocomplete
