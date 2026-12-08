@@ -13,3 +13,4 @@ Tetris.vcxproj.user
 /.archive/
 .venv/
 ai/
+tetris_ai2/
