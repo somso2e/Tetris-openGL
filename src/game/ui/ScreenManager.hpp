@@ -44,38 +44,28 @@ public:
     void render();
 
     AppState state() const;
-    // Calls onEnter() on the new screen if the screen changes
     void setState(AppState state);
     AppState previousState() const;
     void setPreviousState(AppState state);
 
-    // Forwarded from Application
     double deltaTime() const;
     std::string resourcePath(const std::string &relativePath) const;
 
-    void drawHighlightSelection(const glm::vec2 &position,
-                                const glm::vec2 &size, const float &thickness,
-                                const glm::vec4 &color);
-
-    const std::unique_ptr<engine::Font> &smallText() const;
-    const std::unique_ptr<engine::Font> &bigText() const;
+    engine::Font &smallFont() const;
+    engine::Font &bigFont() const;
 
     Logic &logic();
-    engine::Renderer &renderer();
-    engine::UserInput &userInput();
 
     GameScreen &gameScreen();
 
 private:
-    // The screen that handles the current state
-    Screen &currentScreen();
+    AbstractScreen &currentScreen();
 
     Application &app_;
 
     AppState state_;
     AppState previousState_;
 
-    // Screens, created in init() once the renderer and fonts are ready
     std::unique_ptr<MainMenuScreen> mainMenuScreen_;
     std::unique_ptr<GameModeScreen> gameModeScreen_;
     std::unique_ptr<HotkeysScreen> hotkeysScreen_;
@@ -83,7 +73,6 @@ private:
     std::unique_ptr<AboutScreen> aboutScreen_;
     std::unique_ptr<GameScreen> gameScreen_;
 
-    // Overlays, drawn on top of the game screen
     std::unique_ptr<PauseScreen> pauseScreen_;
     std::unique_ptr<CountdownScreen> countdownScreen_;
     std::unique_ptr<GameEndScreen> gameEndScreen_;

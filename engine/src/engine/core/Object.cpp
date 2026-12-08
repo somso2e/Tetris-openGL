@@ -1,9 +1,13 @@
 #include "Object.hpp"
 
+#include "engine/core/UserInput.hpp"
+#include "engine/graphics/Renderer.hpp"
+
+#include <glm/vector_relational.hpp>
+
 namespace engine {
 
 namespace {
-    // Where the anchor point is inside the object, as a fraction of its size
     glm::vec2 anchorFactor(Object::AnchorPoint anchor) {
         switch (anchor) {
             using enum Object::AnchorPoint;
@@ -32,10 +36,6 @@ namespace {
 
 Object::~Object() = default;
 
-Object::Object(Renderer *renderer)
-    : renderer_(renderer) {
-}
-
 const glm::vec2 &Object::position() const {
     return position_;
 }
@@ -51,6 +51,21 @@ const glm::vec4 &Object::color() const {
 Object::AnchorPoint Object::anchor() const {
     return anchor_;
 }
+
+bool Object::isHovered() const {
+    auto pos = userInput().mousePos();
+    auto tl = topLeft();
+    auto br = tl + size();
+    return glm::all(glm::greaterThanEqual(pos, tl)) &&
+           glm::all(glm::greaterThanEqual(br, pos));
+};
+
+bool Object::leftClicked() const {
+    return isHovered() && userInput().isLeftMousePressed();
+};
+bool Object::rightClicked() const {
+    return isHovered() && userInput().isRightMousePressed();
+};
 
 glm::vec2 Object::topLeft() const {
     return position_ - size_ * anchorFactor(anchor_);

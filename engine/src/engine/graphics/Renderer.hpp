@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Color.hpp"
 #include "Shader.hpp"
 
 #include <glad/glad.h>
@@ -14,6 +15,10 @@ class Renderer final {
 public:
     Renderer();
     ~Renderer();
+
+    Renderer(const Renderer &) = delete;
+    Renderer &operator=(const Renderer &) = delete;
+
     void init();
 
     void beginBatch();
@@ -29,6 +34,9 @@ public:
 
     void drawQuad(const glm::vec2 &position, const glm::vec2 &size,
                   GLuint textureID);
+
+    void drawOutline(const glm::vec2 &position, const glm::vec2 &size,
+                     float thickness, const glm::vec4 &color);
 
     static const uint32_t MAX_QUAD_COUNT = 1000;
     static const uint32_t MAX_VERTEX_COUNT = MAX_QUAD_COUNT * 4;
@@ -70,5 +78,10 @@ private:
 
     GLint maxWidth_;
 };
+
+// The renderer used by engine::renderer(). The caller keeps ownership, and
+// must clear it with nullptr before the renderer is destroyed.
+void setCurrentRenderer(Renderer *renderer);
+Renderer &renderer();
 
 }  // namespace engine

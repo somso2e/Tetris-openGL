@@ -11,3 +11,5 @@ Tetris.vcxproj.user
 /dependencies.txt
 .cache/
 /.archive/
+.venv/
+ai/

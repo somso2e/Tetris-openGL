@@ -12,6 +12,7 @@ Logic::Logic()
     , activeTetromino_{}
     , previousTetromino_{}
     , generatedBag_{0, 1, 2, 3, 4, 5, 6}
+    , generator_(std::random_device{}())
     , bagIndex_(7)
     , canSwap_(true)
     , firstSwap_(true)
@@ -188,6 +189,10 @@ void Logic::setGameMode(GameMode gameMode) {
     gameMode_ = gameMode;
 }
 
+void Logic::setSeed(unsigned int seed) {
+    generator_.seed(seed);
+}
+
 bool Logic::hasCollied(Tetromino tetromino) const {
     for (auto const &piece : tetromino.blocks) {
         Point blocks = piece + tetromino.pos;
@@ -206,9 +211,8 @@ bool Logic::hasCollied(Tetromino tetromino) const {
 Tetromino Logic::generateTetromino() {
     if (bagIndex_ == 7) {
         bagIndex_ = 0;
-        std::mt19937 generator(static_cast<unsigned int>(time(NULL)));
         generatedBag_ = {0, 1, 2, 3, 4, 5, 6};
-        std::shuffle(generatedBag_.begin(), generatedBag_.end(), generator);
+        std::shuffle(generatedBag_.begin(), generatedBag_.end(), generator_);
     }
     return TETROMINOES.at(generatedBag_.at(bagIndex_++));
 }

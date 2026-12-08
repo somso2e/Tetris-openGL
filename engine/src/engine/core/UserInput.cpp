@@ -2,8 +2,19 @@
 
 namespace engine {
 
+UserInput &UserInput::instance() {
+    static UserInput instance;
+    return instance;
+}
+
+UserInput &userInput() {
+    return UserInput::instance();
+}
+
 bool UserInput::isKeyPressed(int key) {
-    // const auto timeNow = glfwGetTime();
+    if (key <= 0 || key >= N_KEYS) {
+        return false;
+    }
 
     if (keys_[key] == GLFW_PRESS && !keysProcessed_[key]) {
         keysProcessed_[key] = true;
@@ -13,8 +24,10 @@ bool UserInput::isKeyPressed(int key) {
 }
 
 bool UserInput::isKeyHeld(int key, double repeatInterval, double repeatDelay) {
+    if (key <= 0 || key >= N_KEYS) {
+        return false;
+    }
     const auto timeNow = glfwGetTime();
-
     if (keys_[key] == GLFW_PRESS && !keysProcessed_[key]) {
         keysProcessed_[key] = true;
         keysRepeatTimer_[key] = timeNow + repeatDelay;
@@ -29,17 +42,35 @@ bool UserInput::isKeyHeld(int key, double repeatInterval, double repeatDelay) {
     return false;
 }
 
-void UserInput::onKey(int key, int action) {
-    if (0 < key && key < 350) {
-        keys_[key] = action;
-        if (action == GLFW_PRESS) {
-            lastPressedKey_ = key;
-        }
-        if (action == GLFW_RELEASE) {
-            keysProcessed_[key] = false;
-        }
+bool UserInput::isKeyReleased(int key) const {
+    if (key <= 0 || key >= N_KEYS) {
+        return true;
     }
-};
+    return keys_[key] == GLFW_RELEASE;
+}
+
+void UserInput::bind(int id, int key) {
+    bindings_[id] = key;
+}
+
+int UserInput::boundKey(int id) const {
+    const auto it = bindings_.find(id);
+    return it != bindings_.end() ? it->second : GLFW_KEY_UNKNOWN;
+}
+
+bool UserInput::isHotkeyPressed(int id) {
+    return isKeyPressed(boundKey(id));
+}
+
+bool UserInput::isHotkeyHeld(int id, double repeatInterval,
+                             double repeatDelay) {
+    return isKeyHeld(boundKey(id), repeatInterval, repeatDelay);
+}
+
+bool UserInput::isHotkeyReleased(int id) const {
+    return isKeyReleased(boundKey(id));
+}
+
 int UserInput::getLastPressedKey() {
     const int key = lastPressedKey_;
     if (key == GLFW_KEY_UNKNOWN || keys_[key] != GLFW_PRESS ||
@@ -51,13 +82,50 @@ int UserInput::getLastPressedKey() {
     return key;
 }
 
-bool UserInput::isKeyReleased(int key) const {
-    if (key <= 0 || key >= N_KEYS) {
-        return true;
+void UserInput::onKey(int key, int action) {
+    if (0 < key && key < N_KEYS) {
+        keys_[key] = action;
+        if (action == GLFW_PRESS) {
+            lastPressedKey_ = key;
+        }
+        if (action == GLFW_RELEASE) {
+            keysProcessed_[key] = false;
+        }
     }
-    return keys_[key] == GLFW_RELEASE;
+};
+
+bool UserInput::isRightMousePressed() {
+    const bool pressed = rightMouse_;
+    rightMouse_ = false;
+    return pressed;
 }
 
+bool UserInput::isLeftMousePressed() {
+    const bool pressed = leftMouse_;
+    leftMouse_ = false;
+    return pressed;
+}
+
+const glm::vec2 &UserInput::mousePos() const {
+    return mousePos_;
+}
+
+void UserInput::onMouseMove(double x, double y) {
+    mousePos_ = glm::vec2(x, y);
+}
+
+void UserInput::onMouseButton(int button, int action) {
+    const bool pressed = action == GLFW_PRESS;
+    if (button == GLFW_MOUSE_BUTTON_LEFT) {
+        leftMouse_ = pressed;
+    } else if (button == GLFW_MOUSE_BUTTON_RIGHT) {
+        rightMouse_ = pressed;
+    }
+}
+
+std::string UserInput::getHotkeyName(int id) const {
+    return getKeyName(boundKey(id));
+}
 std::string UserInput::getKeyName(int key) {
     static constexpr auto names = []() {
         std::array<const char *, N_KEYS> a;

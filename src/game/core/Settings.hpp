@@ -5,7 +5,7 @@
 #include <map>
 #include <string>
 
-enum class HotkeyAction {
+enum HotkeyAction {
     MOVE_RIGHT,
     MOVE_LEFT,
     SOFT_DROP,
@@ -21,22 +21,7 @@ enum class HotkeyAction {
     COUNT
 };
 
-NLOHMANN_JSON_SERIALIZE_ENUM(HotkeyAction,
-                             {{HotkeyAction::MOVE_RIGHT, "MOVE RIGHT"},
-                              {HotkeyAction::MOVE_LEFT, "MOVE LEFT"},
-                              {HotkeyAction::SOFT_DROP, "SOFT DROP"},
-                              {HotkeyAction::HARD_DROP, "HARD DROP"},
-                              {HotkeyAction::ROTATE_R, "ROTATE R"},
-                              {HotkeyAction::ROTATE_L, "ROTATE L"},
-                              {HotkeyAction::ROTATE_180, "ROTATE 180"},
-                              {HotkeyAction::SWAP, "SWAP"},
-                              {HotkeyAction::PAUSE, "PAUSE"},
-                              {HotkeyAction::RESTART, "RESTART"},
-                              {HotkeyAction::OPEN_SETTINGS, "OPEN SETTINGS"},
-                              {HotkeyAction::MAIN_MENU, "MAIN MENU"}})
-
-// Action -> GLFW key, ordered like HotkeyAction
-typedef std::map<HotkeyAction, int> HotkeysList;
+using HotkeysList = engine::BaseSettings::Bindings;
 
 class Settings : public engine::BaseSettings {
 private:
@@ -47,18 +32,7 @@ public:
 
     static constexpr int NUM_OF_TOP_SCORES = 10;
 
-    // Folder settings.json is in, the working folder by default. Set it before
-    // init().
     Settings &setDirectory(const std::filesystem::path &directory);
-
-    HotkeysList hotkeys_;
-    HotkeysList defaultHotkeys_;
-
-    void save() override;
-    // Replaces the hotkeys and saves them to the file
-    void update(const HotkeysList &newHotkeys);
-    int hotkey(HotkeyAction action) const;
-    const char *actionName(HotkeyAction action) const;
 
     double arr() const;
     double das() const;
@@ -73,9 +47,8 @@ public:
 protected:
     std::string settingsFilePath() const override;
     void populateDefaults() override;
-    void loadFromJson() override;
-    void onFirstRun() override;
     void cacheValues() override;
+    std::string bindingsPointer() const override;
 
 private:
     double arr_ = 0.0;

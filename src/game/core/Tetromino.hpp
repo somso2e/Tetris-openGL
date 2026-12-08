@@ -12,7 +12,6 @@ typedef glm::vec4 Color_t;
 namespace Color {
 
 constexpr Color_t EMPTY = glm::vec4(0.0f);
-constexpr Color_t WHITE = glm::vec4(1.0f);
 constexpr Color_t GRAY = glm::vec4(0.65f, 0.65f, 0.65f, 1.0f);
 constexpr Color_t YELLOW = glm::vec4(1.0f, 1.0f, 0.0f, 1.0f);
 constexpr Color_t GREEN = glm::vec4(0.0f, 1.0f, 0.0f, 1.0f);

@@ -8,6 +8,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <stb/stb_image.h>
 
+#include <cassert>
 #include <filesystem>
 #include <system_error>
 
@@ -208,7 +209,17 @@ void Renderer::drawQuad(const glm::vec2 &position, const glm::vec2 &size,
 }
 void Renderer::drawQuad(const glm::vec2 &position, const glm::vec2 &size,
                         GLuint textureID) {
-    drawQuad(position, size, glm::vec4(1.0f), textureID);
+    drawQuad(position, size, color::WHITE, textureID);
+}
+
+void Renderer::drawOutline(const glm::vec2 &position, const glm::vec2 &size,
+                           float thickness, const glm::vec4 &color) {
+    const glm::vec2 horizontal(size.x, thickness);
+    const glm::vec2 vertical(thickness, size.y);
+    drawQuad(position, horizontal, color);
+    drawQuad(position + glm::vec2(0.0f, size.y - thickness), horizontal, color);
+    drawQuad(position, vertical, color);
+    drawQuad(position + glm::vec2(size.x - thickness, 0.0f), vertical, color);
 }
 GLuint Renderer::loadTexture(const char *imageFilePath) {
     GLuint ID;
@@ -252,6 +263,19 @@ void Renderer::flush() {
     glBindVertexArray(vao_);
     glDrawElements(GL_TRIANGLES, indexCount_, GL_UNSIGNED_INT, nullptr);
     indexCount_ = 0;
+}
+
+namespace {
+    Renderer *currentRenderer = nullptr;
+}  // namespace
+
+void setCurrentRenderer(Renderer *renderer) {
+    currentRenderer = renderer;
+}
+
+Renderer &renderer() {
+    assert(currentRenderer && "setCurrentRenderer() wasn't called");
+    return *currentRenderer;
 }
 
 }  // namespace engine

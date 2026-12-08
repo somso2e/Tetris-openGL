@@ -1,17 +1,17 @@
 #pragma once
+#include "AbstractScreen.hpp"
 #include "engine/core/Label.hpp"
 #include "engine/core/Rectangle.hpp"
 #include "engine/graphics/Renderer.hpp"
 #include "game/core/Logic.hpp"
 #include "game/core/Tetromino.hpp"
-#include "Screen.hpp"
 
 #include <glad/glad.h>
 #include <glm/glm.hpp>
 
 #include <cstddef>
 
-class GameScreen final : public Screen {
+class GameScreen final : public AbstractScreen {
 public:
     explicit GameScreen(ScreenManager &screenManager);
 
@@ -19,7 +19,6 @@ public:
     void render() override;
     void processInput() override;
 
-    // Starts a new game, with the game mode already set in logic
     void restart();
 
 private:
@@ -29,9 +28,6 @@ private:
     template <std::size_t size_x, std::size_t size_y>
     void drawGrid(const ColorGrid<size_x, size_y> &grid,
                   const glm::vec2 offset);
-
-    static constexpr glm::vec2 DEFAULT_FONT_SIZE =
-        glm::vec2(engine::Renderer::WINDOW_HEIGHT / 20.0f);
 
     // Sizes and compenents locations
     static constexpr float CELL_SIZE =
@@ -64,7 +60,6 @@ private:
     ColorGrid<4, Logic::N_NEXT_TETROMINOES * 3> nextPiecesMap_;
     ColorGrid<4, 4> heldPieceMap_;
 
-    // Reused for every cell of the grids, moved and recolored before each draw
     engine::Rectangle cell_;
 
     // Score box

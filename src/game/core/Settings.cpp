@@ -18,51 +18,19 @@ Settings &settings() {
     return Settings::instance();
 }
 
-const char *Settings::actionName(HotkeyAction action) const {
-    switch (action) {
-        case HotkeyAction::MOVE_RIGHT:
-            return "MOVE RIGHT";
-        case HotkeyAction::MOVE_LEFT:
-            return "MOVE LEFT";
-        case HotkeyAction::SOFT_DROP:
-            return "SOFT DROP";
-        case HotkeyAction::HARD_DROP:
-            return "HARD DROP";
-        case HotkeyAction::ROTATE_R:
-            return "ROTATE R";
-        case HotkeyAction::ROTATE_L:
-            return "ROTATE L";
-        case HotkeyAction::ROTATE_180:
-            return "ROTATE 180";
-        case HotkeyAction::SWAP:
-            return "SWAP";
-        case HotkeyAction::PAUSE:
-            return "PAUSE";
-        case HotkeyAction::RESTART:
-            return "RESTART";
-        case HotkeyAction::OPEN_SETTINGS:
-            return "OPEN SETTINGS";
-        case HotkeyAction::MAIN_MENU:
-            return "MAIN MENU";
-        default:
-            return "UNKNOWN";
-    }
-}
-
 void Settings::populateDefaults() {
-    defaultHotkeys_ = {{HotkeyAction::MOVE_RIGHT, GLFW_KEY_RIGHT},
-                       {HotkeyAction::MOVE_LEFT, GLFW_KEY_LEFT},
-                       {HotkeyAction::SOFT_DROP, GLFW_KEY_DOWN},
-                       {HotkeyAction::HARD_DROP, GLFW_KEY_SPACE},
-                       {HotkeyAction::ROTATE_R, GLFW_KEY_UP},
-                       {HotkeyAction::ROTATE_L, GLFW_KEY_Z},
-                       {HotkeyAction::ROTATE_180, GLFW_KEY_A},
-                       {HotkeyAction::SWAP, GLFW_KEY_C},
-                       {HotkeyAction::PAUSE, GLFW_KEY_P},
-                       {HotkeyAction::RESTART, GLFW_KEY_R},
-                       {HotkeyAction::OPEN_SETTINGS, GLFW_KEY_GRAVE_ACCENT},
-                       {HotkeyAction::MAIN_MENU, GLFW_KEY_M}};
-    hotkeys_ = defaultHotkeys_;
+    addBinding(MOVE_RIGHT, "MOVE RIGHT", GLFW_KEY_RIGHT);
+    addBinding(MOVE_LEFT, "MOVE LEFT", GLFW_KEY_LEFT);
+    addBinding(SOFT_DROP, "SOFT DROP", GLFW_KEY_DOWN);
+    addBinding(HARD_DROP, "HARD DROP", GLFW_KEY_SPACE);
+    addBinding(ROTATE_R, "ROTATE R", GLFW_KEY_UP);
+    addBinding(ROTATE_L, "ROTATE L", GLFW_KEY_Z);
+    addBinding(ROTATE_180, "ROTATE 180", GLFW_KEY_A);
+    addBinding(SWAP, "SWAP", GLFW_KEY_C);
+    addBinding(PAUSE, "PAUSE", GLFW_KEY_P);
+    addBinding(RESTART, "RESTART", GLFW_KEY_R);
+    addBinding(OPEN_SETTINGS, "OPEN SETTINGS", GLFW_KEY_GRAVE_ACCENT);
+    addBinding(MAIN_MENU, "MAIN MENU", GLFW_KEY_M);
 
     defaultJson_["high scores"]["classic"] = nlohmann::ordered_json::array();
     defaultJson_["high scores"]["fourty lines"] =
@@ -73,52 +41,11 @@ void Settings::populateDefaults() {
     defaultJson_["settings"]["Soft Drop Speed"] = 0.033;
 }
 
-void Settings::loadFromJson() {
-    if (!json_.contains("settings") || !json_["settings"].contains("hotkeys")) {
-        return;
-    }
-    const auto &j = json_["settings"]["hotkeys"];
-
-    // Hotkeys missing from the file keep their default
-    if (j.is_array()) {
-        // [["MOVE RIGHT", 262], ...]
-        for (const auto &[action, key] : j.get<HotkeysList>()) {
-            hotkeys_[action] = key;
-        }
-    } else if (j.is_object()) {
-        // Older files: {"MOVE RIGHT": 262, ...}
-        for (const auto &[action, key] : defaultHotkeys_) {
-            if (j.contains(actionName(action))) {
-                hotkeys_[action] = j.at(actionName(action));
-            }
-        }
-    }
-}
-
-void Settings::onFirstRun() {
-    hotkeys_ = defaultHotkeys_;
-    json_["settings"]["hotkeys"] = defaultHotkeys_;
-}
-
 void Settings::cacheValues() {
     arr_ = json_.at("settings").at("Auto Repeat time");
     das_ = json_.at("settings").at("Delayed Auto Shift");
     sds_ = json_.at("settings").at("Soft Drop Speed");
     recordData_ = json_.at("settings").at("record data");
-}
-
-void Settings::save() {
-    json_["settings"]["hotkeys"] = hotkeys_;
-    engine::BaseSettings::save();
-}
-
-void Settings::update(const HotkeysList &newHotkeys) {
-    hotkeys_ = newHotkeys;
-    save();
-}
-
-int Settings::hotkey(HotkeyAction action) const {
-    return hotkeys_.at(action);
 }
 
 double Settings::arr() const {
@@ -167,4 +94,8 @@ Settings &Settings::setDirectory(const std::filesystem::path &directory) {
 
 std::string Settings::settingsFilePath() const {
     return (directory_ / "settings.json").string();
+}
+
+std::string Settings::bindingsPointer() const {
+    return "/settings/hotkeys";
 }

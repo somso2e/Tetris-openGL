@@ -1,8 +1,10 @@
 #pragma once
+#include "AbstractScreen.hpp"
 #include "engine/core/LabeledBox.hpp"
-#include "Screen.hpp"
 
-class GameModeScreen final : public Screen {
+#include <array>
+
+class GameModeScreen final : public AbstractScreen {
 public:
     explicit GameModeScreen(ScreenManager &screenManager);
 
@@ -11,8 +13,7 @@ public:
     void processInput() override;
 
 private:
-    static constexpr glm::vec2 DEFAULT_FONT_SIZE =
-        glm::vec2(engine::Renderer::WINDOW_HEIGHT / 20.0f);
+    void activate(int index);
     int highlightedInd_;
 
     std::array<engine::LabeledBox, 3> btns_;

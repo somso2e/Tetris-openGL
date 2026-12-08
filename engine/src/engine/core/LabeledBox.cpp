@@ -2,14 +2,9 @@
 
 namespace engine {
 
-LabeledBox::LabeledBox(const std::unique_ptr<Font> &font)
-    : LabeledBox(font.get()) {
-}
-
 LabeledBox::LabeledBox(Font *font)
-    : Object(font->renderer())
-    , label_(font)
-    , background_(font->renderer()) {
+    : label_(font)
+    , background_() {
     label_.setHorizontalAlignment(Font::HorizontalAlignment::CENTER)
         .setVerticalAlignment(Font::VerticalAlignment::CENTER);
 }
@@ -100,6 +95,10 @@ LabeledBox &LabeledBox::setBorderColor(const glm::vec4 &color) {
     background_.setBorderColor(color);
     return *this;
 }
+LabeledBox &LabeledBox::setBorder(bool active) {
+    background_.setBorder(active);
+    return *this;
+}
 
 LabeledBox &LabeledBox::setFont(Font *font) {
     label_.setFont(font);
@@ -117,6 +116,10 @@ LabeledBox &LabeledBox::setText(const std::string &text) {
 
 LabeledBox &LabeledBox::setTextSize(const glm::vec2 &size) {
     label_.setSize(size);
+    return *this;
+}
+LabeledBox &LabeledBox::setTextSize(float size) {
+    label_.setSize(glm::vec2(size));
     return *this;
 }
 

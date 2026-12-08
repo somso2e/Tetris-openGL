@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <random>
 
 class Logic final {
 public:
@@ -33,6 +34,7 @@ public:
     void update(double deltaTime);
     void input(Action action);
     void setGameMode(GameMode gameMode);
+    void setSeed(unsigned int seed);
 
     bool hasCollied(Tetromino tetromino) const;
     Tetromino generateTetromino();
@@ -54,7 +56,6 @@ public:
 private:
     const double LOCK_DOWN_TIMEOUT = 0.5;
 
-    // Maps
     ColorMap map_;
 
     GameMode gameMode_;
@@ -65,12 +66,12 @@ private:
     std::array<Tetromino, N_NEXT_TETROMINOES> nextQueue_{};
 
     std::array<int, 7> generatedBag_;
+    std::mt19937 generator_;
     unsigned int bagIndex_;
 
     bool canSwap_, firstSwap_;
     TetrominoType heldTetrominoType_;
 
-    // Timers (seconds accumulated since the last reset of each timer)
     double fallTimer_;
     double lockDownTimer_;
     double fallSpeed_{};

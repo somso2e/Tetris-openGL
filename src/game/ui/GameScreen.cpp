@@ -1,7 +1,9 @@
 #include "GameScreen.hpp"
 
+#include "engine/graphics/Color.hpp"
 #include "engine/utils/utils.hpp"
 #include "game/core/Settings.hpp"
+#include "Layout.hpp"
 #include "ScreenManager.hpp"
 
 #include <string>
@@ -9,41 +11,37 @@
 using AppState = ScreenManager::AppState;
 
 GameScreen::GameScreen(ScreenManager &screenManager)
-    : Screen(screenManager)
+    : AbstractScreen(screenManager)
     , emptyCellTextureID_(0)
-    , gridTextureID_(0)
-    , cell_(engine::Rectangle(&screenManager_.renderer()))
-    , scoreBox_(engine::Rectangle(&screenManager_.renderer()))
-    , scoreText_(engine::Label(screenManager_.smallText()))
-    , linesText_(engine::Label(screenManager_.smallText()))
-    , timeText_(engine::Label(screenManager_.smallText())) {
-    engine::Renderer &renderer = screenManager_.renderer();
-    emptyCellTextureID_ = renderer.loadTexture(
+    , gridTextureID_(0) {
+    emptyCellTextureID_ = engine::renderer().loadTexture(
         screenManager_.resourcePath("res/textures/EmptyCell.png").c_str());
-    gridTextureID_ = renderer.loadTexture(
+    gridTextureID_ = engine::renderer().loadTexture(
         screenManager_.resourcePath("res/textures/Grid.png").c_str());
 
-    cell_.setSize(glm::vec2(CELL_SIZE));
+    cell_.setSize(CELL_SIZE);
 
     scoreBox_.setPosition(SCORE_WINDOW_POS)
-        .setSize(glm::vec2(4 * CELL_SIZE))
+        .setSize(4 * CELL_SIZE)
         .setTextureID(gridTextureID_);
 
     // CLASSIC
     scoreText_.setPosition(SCORE_WINDOW_POS + glm::vec2(CELL_SIZE * 2))
-        .setSize(DEFAULT_FONT_SIZE)
+        .setFont(&screenManager_.smallFont())
+        .setSize(layout::FONT_SIZE)
         .setHorizontalAlignment(engine::Font::HorizontalAlignment::CENTER)
         .setVerticalAlignment(engine::Font::VerticalAlignment::CENTER);
 
     // 40 LINES
     linesText_.setPosition(SCORE_WINDOW_POS + CELL_SIZE * glm::vec2(2, 1.5))
-        .setSize(DEFAULT_FONT_SIZE * 0.9f)
+        .setFont(&screenManager_.smallFont())
+        .setSize(layout::FONT_SIZE * 0.9f)
         .setHorizontalAlignment(engine::Font::HorizontalAlignment::CENTER)
         .setVerticalAlignment(engine::Font::VerticalAlignment::CENTER);
-    timeText_
+    timeText_.setFont(&screenManager_.smallFont())
         .setPosition(SCORE_WINDOW_POS + glm::vec2(CELL_SIZE * 2) +
-                     glm::vec2(0, DEFAULT_FONT_SIZE.y * 0.9f * 1.5f))
-        .setSize(DEFAULT_FONT_SIZE * 0.7f)
+                     glm::vec2(0, layout::FONT_SIZE * 0.9f * 1.5f))
+        .setSize(layout::FONT_SIZE * 0.7f)
         .setHorizontalAlignment(engine::Font::HorizontalAlignment::CENTER)
         .setVerticalAlignment(engine::Font::VerticalAlignment::CENTER);
 }
@@ -57,7 +55,6 @@ void GameScreen::update() {
         return;
     }
 
-    // 40 LINES times are only recorded when the game is won
     if (logic.getGameMode() == Logic::GameMode::CLASSIC) {
         settings().recordScore(logic.getScore());
     } else if (status == Logic::Status::YOU_WON) {
@@ -85,7 +82,7 @@ void GameScreen::render() {
 }
 
 void GameScreen::processInput() {
-    engine::UserInput &userInput = screenManager_.userInput();
+    engine::UserInput &userInput = engine::userInput();
     Logic &logic = screenManager_.logic();
 
     const Settings &s = settings();
@@ -93,46 +90,45 @@ void GameScreen::processInput() {
     const double DAS = s.das();
     const double SDS = s.sds();
 
-    if (userInput.isKeyHeld(s.hotkey(HotkeyAction::SOFT_DROP), SDS, 0)) {
+    if (userInput.isHotkeyHeld(HotkeyAction::SOFT_DROP, SDS, 0)) {
         logic.input(Logic::Action::SOFT_DROP);
-    } else if (userInput.isKeyHeld(s.hotkey(HotkeyAction::MOVE_RIGHT), ARR,
-                                   DAS)) {
+    } else if (userInput.isHotkeyHeld(HotkeyAction::MOVE_RIGHT, ARR, DAS)) {
         logic.input(Logic::Action::MOVE_RIGHT);
-    } else if (userInput.isKeyHeld(s.hotkey(HotkeyAction::MOVE_LEFT), ARR,
-                                   DAS)) {
+
+    } else if (userInput.isHotkeyHeld(HotkeyAction::MOVE_LEFT, ARR, DAS)) {
         logic.input(Logic::Action::MOVE_LEFT);
     }
 
-    if (userInput.isKeyPressed(s.hotkey(HotkeyAction::ROTATE_R))) {
+    if (userInput.isHotkeyPressed(HotkeyAction::ROTATE_R)) {
         logic.input(Logic::Action::ROTATE_R);
-    } else if (userInput.isKeyPressed(s.hotkey(HotkeyAction::ROTATE_L))) {
+    } else if (userInput.isHotkeyPressed(HotkeyAction::ROTATE_L)) {
         logic.input(Logic::Action::ROTATE_L);
-    } else if (userInput.isKeyPressed(s.hotkey(HotkeyAction::ROTATE_180))) {
+    } else if (userInput.isHotkeyPressed(HotkeyAction::ROTATE_180)) {
         logic.input(Logic::Action::ROTATE_180);
     }
 
-    if (userInput.isKeyPressed(s.hotkey(HotkeyAction::HARD_DROP))) {
+    if (userInput.isHotkeyPressed(HotkeyAction::HARD_DROP)) {
         logic.input(Logic::Action::HARD_DROP);
     }
 
-    if (userInput.isKeyPressed(s.hotkey(HotkeyAction::SWAP))) {
+    if (userInput.isHotkeyPressed(HotkeyAction::SWAP)) {
         logic.input(Logic::Action::SWAP);
     }
 
-    if (userInput.isKeyPressed(s.hotkey(HotkeyAction::RESTART))) {
+    if (userInput.isHotkeyPressed(HotkeyAction::RESTART)) {
         restart();
     }
 
-    if (userInput.isKeyPressed(s.hotkey(HotkeyAction::PAUSE))) {
+    if (userInput.isHotkeyPressed(HotkeyAction::PAUSE)) {
         screenManager_.setState(AppState::PAUSE);
     }
 
-    if (userInput.isKeyPressed(s.hotkey(HotkeyAction::MAIN_MENU))) {
+    if (userInput.isHotkeyPressed(HotkeyAction::MAIN_MENU)) {
         restart();
         screenManager_.setState(AppState::MAIN_MENU);
     }
 
-    if (userInput.isKeyPressed(s.hotkey(HotkeyAction::OPEN_SETTINGS))) {
+    if (userInput.isHotkeyPressed(HotkeyAction::OPEN_SETTINGS)) {
         screenManager_.setState(AppState::HOTKEY_MENU);
     }
 }
@@ -140,7 +136,6 @@ void GameScreen::processInput() {
 void GameScreen::updateMaps() {
     Logic &logic = screenManager_.logic();
 
-    // Map of placed blocks, plus the ghost and the active tetromino on top
     displayMap_ = logic.getMap();
 
     const auto ghost = logic.getGhost();
@@ -206,7 +201,7 @@ void GameScreen::drawGrid(const ColorGrid<size_x, size_y> &grid,
             const auto &color = grid.at(i).at(j);
             const bool empty = color == Color::EMPTY;
             cell_.setPosition(glm::vec2(i * CELL_SIZE, j * CELL_SIZE) + offset)
-                .setColor(empty ? Color::WHITE : color)
+                .setColor(empty ? engine::color::WHITE : color)
                 .setTextureID(empty ? gridTextureID_ : emptyCellTextureID_)
                 .draw();
         }

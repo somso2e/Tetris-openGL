@@ -16,11 +16,6 @@ public:
 private:
     void renderContent() override;
 
-    static constexpr glm::vec2 PAUSE_BUTTON_POS =
-        glm::vec2(engine::Renderer::WINDOW_WIDTH / 2.0f,
-                  engine::Renderer::WINDOW_HEIGHT / 2.0f) -
-        glm::vec2(PAUSE_BUTTON_SIZE / 2.0f, PAUSE_BUTTON_SIZE);
-
     GLuint pauseButtonTextureID_;
 
     engine::Rectangle pauseIcon_;

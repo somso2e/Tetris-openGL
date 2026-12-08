@@ -9,7 +9,6 @@ ScreenManager::ScreenManager(Application &app)
 }
 
 void ScreenManager::init() {
-    // Everything the screens depend on is ready from here on
     mainMenuScreen_ = std::make_unique<MainMenuScreen>(*this);
     gameModeScreen_ = std::make_unique<GameModeScreen>(*this);
     hotkeysScreen_ = std::make_unique<HotkeysScreen>(*this);
@@ -30,14 +29,14 @@ void ScreenManager::update() {
 }
 
 void ScreenManager::render() {
-    Screen &screen = currentScreen();
+    AbstractScreen &screen = currentScreen();
     if (screen.isOverlay()) {
         gameScreen_->render();
     }
     screen.render();
 }
 
-Screen &ScreenManager::currentScreen() {
+AbstractScreen &ScreenManager::currentScreen() {
     switch (state_) {
         case AppState::MAIN_MENU:
             return *mainMenuScreen_;
@@ -69,7 +68,7 @@ ScreenManager::AppState ScreenManager::state() const {
 }
 
 void ScreenManager::setState(AppState state) {
-    const Screen *previousScreen = &currentScreen();
+    const AbstractScreen *previousScreen = &currentScreen();
     state_ = state;
     if (&currentScreen() != previousScreen) {
         currentScreen().onEnter();
@@ -92,40 +91,16 @@ std::string ScreenManager::resourcePath(const std::string &relativePath) const {
     return app_.resourcePath(relativePath);
 }
 
-void ScreenManager::drawHighlightSelection(const glm::vec2 &position,
-                                           const glm::vec2 &size,
-                                           const float &thickness,
-                                           const glm::vec4 &color) {
-    //Upper line
-    renderer().drawQuad(position, glm::vec2(size.x, thickness), color);
-    // Lower line
-    renderer().drawQuad(position + glm::vec2(0.0f, size.y - thickness),
-                        glm::vec2(size.x, thickness), color);
-    // Left line
-    renderer().drawQuad(position, glm::vec2(thickness, size.y), color);
-    // Right line
-    renderer().drawQuad(position + glm::vec2(size.x - thickness, 0.0f),
-                        glm::vec2(thickness, size.y), color);
+engine::Font &ScreenManager::smallFont() const {
+    return app_.smallFont();
 }
 
-const std::unique_ptr<engine::Font> &ScreenManager::smallText() const {
-    return app_.smallText();
-}
-
-const std::unique_ptr<engine::Font> &ScreenManager::bigText() const {
-    return app_.bigText();
+engine::Font &ScreenManager::bigFont() const {
+    return app_.bigFont();
 }
 
 Logic &ScreenManager::logic() {
     return app_.logic();
-}
-
-engine::Renderer &ScreenManager::renderer() {
-    return app_.renderer();
-}
-
-engine::UserInput &ScreenManager::userInput() {
-    return app_.userInput();
 }
 
 GameScreen &ScreenManager::gameScreen() {

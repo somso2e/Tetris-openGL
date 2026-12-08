@@ -4,15 +4,9 @@
 
 namespace engine {
 
-Rectangle::Rectangle(Renderer *renderer)
-    : Object(renderer) {
-}
-
-Rectangle::Rectangle(Renderer *renderer, const glm::vec2 &position,
-                     const glm::vec2 &size, const glm::vec4 &color,
-                     GLuint textureID)
-    : Object(renderer)
-    , textureID_(textureID) {
+Rectangle::Rectangle(const glm::vec2 &position, const glm::vec2 &size,
+                     const glm::vec4 &color, GLuint textureID)
+    : textureID_(textureID) {
     position_ = position;
     size_ = size;
     color_ = color;
@@ -21,17 +15,17 @@ Rectangle::Rectangle(Renderer *renderer, const glm::vec2 &position,
 void Rectangle::draw() {
     const glm::vec2 position = topLeft();
 
-    if (borderThickness_ > 0.0f) {
+    if (border_ && borderThickness_ > 0.0f) {
         // A bigger rectangle behind this one, the part sticking out is the
         // border
-        renderer_->drawQuad(position - glm::vec2(borderThickness_),
-                            size_ + glm::vec2(borderThickness_ * 2.0f),
-                            borderColor_);
+        engine::renderer().drawQuad(position - glm::vec2(borderThickness_),
+                                    size_ + glm::vec2(borderThickness_ * 2.0f),
+                                    borderColor_);
     }
     if (textureID_ != 0) {
-        renderer_->drawQuad(position, size_, color_, textureID_);
+        engine::renderer().drawQuad(position, size_, color_, textureID_);
     } else {
-        renderer_->drawQuad(position, size_, color_);
+        engine::renderer().drawQuad(position, size_, color_);
     }
 }
 
@@ -58,6 +52,10 @@ Rectangle &Rectangle::setSize(const glm::vec2 &size) {
     return *this;
 }
 
+Rectangle &Rectangle::setSize(float size) {
+    return setSize(glm::vec2(size));
+}
+
 Rectangle &Rectangle::setColor(const glm::vec4 &color) {
     color_ = color;
     return *this;
@@ -75,6 +73,11 @@ Rectangle &Rectangle::setBorderThickness(float thickness) {
 
 Rectangle &Rectangle::setBorderColor(const glm::vec4 &color) {
     borderColor_ = color;
+    return *this;
+}
+
+Rectangle &Rectangle::setBorder(bool active) {
+    border_ = active;
     return *this;
 }
 

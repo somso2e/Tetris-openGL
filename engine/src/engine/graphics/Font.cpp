@@ -1,5 +1,7 @@
 #include "Font.hpp"
 
+#include "engine/graphics/Renderer.hpp"
+
 #include <freetype2/ft2build.h>
 #include <glad/glad.h>
 #include <glm/glm.hpp>
@@ -8,10 +10,6 @@
 #include FT_FREETYPE_H
 
 namespace engine {
-
-Font::Font(Renderer *renderer)
-    : renderer_(renderer) {
-}
 
 void Font::init(const std::string &path, int height) {
     FT_Library ft;
@@ -34,6 +32,8 @@ void Font::init(const std::string &path, int height) {
 
     memset(characters_, 0, sizeof characters_);
 
+    auto &renderer = engine::renderer();
+
     for (int i = 32; i < 128; i++) {
         if (FT_Load_Char(face, i, FT_LOAD_RENDER)) {
             // log("[WARNING](Text)Loading character" + std::string(1, i) +
@@ -43,7 +43,7 @@ void Font::init(const std::string &path, int height) {
         rowWidth += g->bitmap.width + 1;
         rowHeight = std::max(rowHeight, g->bitmap.rows);
 
-        if (rowWidth + g->bitmap.width + 1 >= renderer_->maxWidth_) {
+        if (rowWidth + g->bitmap.width + 1 >= renderer.maxWidth_) {
             textureWidth_ = std::max(textureWidth_, rowWidth);
             textureHeight_ += rowWidth;
             rowWidth = 0;
@@ -78,7 +78,7 @@ void Font::init(const std::string &path, int height) {
             //log("Loading character" << i << "failed!")
             continue;
         }
-        if (offsetX + g->bitmap.width + 1 >= renderer_->maxWidth_) {
+        if (offsetX + g->bitmap.width + 1 >= renderer.maxWidth_) {
             offsetY += rowh;
             rowh = 0;
             offsetX = 0;
@@ -109,9 +109,9 @@ void Font::init(const std::string &path, int height) {
 
     glGenerateMipmap(GL_TEXTURE_2D);
 
-    this->textureIndex_ = (float)renderer_->textureSlotIndex_;
-    renderer_->textureSlots_[renderer_->textureSlotIndex_] = textureID;
-    renderer_->textureSlotIndex_++;
+    this->textureIndex_ = (float)renderer.textureSlotIndex_;
+    renderer.textureSlots_[renderer.textureSlotIndex_] = textureID;
+    renderer.textureSlotIndex_++;
 }
 
 void Font::write(const std::string &text, glm::vec2 position, glm::vec2 size,
@@ -119,6 +119,7 @@ void Font::write(const std::string &text, glm::vec2 position, glm::vec2 size,
                  HorizontalAlignment horizontalAlignment,
                  VerticalAlignment verticalAlignment) {
     size /= glm::vec2(height_);
+    auto &renderer = engine::renderer();
 
     float maxTop = 0.0f, maxH = 0.0f;
     // Get the length of each line seperated by a "\n" for horizontal alignment
@@ -161,59 +162,54 @@ void Font::write(const std::string &text, glm::vec2 position, glm::vec2 size,
                 continue;
             }
         }
-        if (renderer_->indexCount_ >= renderer_->MAX_INDEX_COUNT ||
-            renderer_->textureSlotIndex_ > 31) {
-            renderer_->endBatch();
-            renderer_->flush();
-            renderer_->beginBatch();
+        if (renderer.indexCount_ >= renderer.MAX_INDEX_COUNT ||
+            renderer.textureSlotIndex_ > 31) {
+            renderer.endBatch();
+            renderer.flush();
+            renderer.beginBatch();
         }
         auto &c = characters_[i];
         auto x = position.x + c.bitmapL * size.x;
         auto y = position.y + (maxH - c.bitmapT) * size.y;
 
-        renderer_->bufferPtr_->position = {x, y};
-        renderer_->bufferPtr_->color = color;
-        renderer_->bufferPtr_->texCoords = {c.textureOffset.x,
-                                            c.textureOffset.y};
-        renderer_->bufferPtr_->texIndex = this->textureIndex_;
-        renderer_->bufferPtr_->isText = 1.0f;
-        renderer_->bufferPtr_++;
+        renderer.bufferPtr_->position = {x, y};
+        renderer.bufferPtr_->color = color;
+        renderer.bufferPtr_->texCoords = {c.textureOffset.x, c.textureOffset.y};
+        renderer.bufferPtr_->texIndex = this->textureIndex_;
+        renderer.bufferPtr_->isText = 1.0f;
+        renderer.bufferPtr_++;
 
-        renderer_->bufferPtr_->position = {x + c.bitmapW * size.x, y};
-        renderer_->bufferPtr_->color = color;
-        renderer_->bufferPtr_->texCoords = {
+        renderer.bufferPtr_->position = {x + c.bitmapW * size.x, y};
+        renderer.bufferPtr_->color = color;
+        renderer.bufferPtr_->texCoords = {
             c.textureOffset.x + c.bitmapW / (float)textureWidth_,
             c.textureOffset.y};
-        renderer_->bufferPtr_->texIndex = this->textureIndex_;
-        renderer_->bufferPtr_->isText = 1.0f;
-        renderer_->bufferPtr_++;
+        renderer.bufferPtr_->texIndex = this->textureIndex_;
+        renderer.bufferPtr_->isText = 1.0f;
+        renderer.bufferPtr_++;
 
-        renderer_->bufferPtr_->position = {x + c.bitmapW * size.x,
-                                           y + c.bitmapH * size.y};
-        renderer_->bufferPtr_->color = color;
-        renderer_->bufferPtr_->texCoords = {
+        renderer.bufferPtr_->position = {x + c.bitmapW * size.x,
+                                         y + c.bitmapH * size.y};
+        renderer.bufferPtr_->color = color;
+        renderer.bufferPtr_->texCoords = {
             c.textureOffset.x + c.bitmapW / (float)textureWidth_,
             c.textureOffset.y + c.bitmapH / (float)textureHeight_};
-        renderer_->bufferPtr_->texIndex = this->textureIndex_;
-        renderer_->bufferPtr_->isText = 1.0f;
-        renderer_->bufferPtr_++;
+        renderer.bufferPtr_->texIndex = this->textureIndex_;
+        renderer.bufferPtr_->isText = 1.0f;
+        renderer.bufferPtr_++;
 
-        renderer_->bufferPtr_->position = {x, y + c.bitmapH * size.y};
-        renderer_->bufferPtr_->color = color;
-        renderer_->bufferPtr_->texCoords = {
+        renderer.bufferPtr_->position = {x, y + c.bitmapH * size.y};
+        renderer.bufferPtr_->color = color;
+        renderer.bufferPtr_->texCoords = {
             c.textureOffset.x,
             c.textureOffset.y + c.bitmapH / (float)textureHeight_};
-        renderer_->bufferPtr_->texIndex = this->textureIndex_;
-        renderer_->bufferPtr_->isText = 1.0f;
-        renderer_->bufferPtr_++;
+        renderer.bufferPtr_->texIndex = this->textureIndex_;
+        renderer.bufferPtr_->isText = 1.0f;
+        renderer.bufferPtr_++;
 
-        renderer_->indexCount_ += 6;
+        renderer.indexCount_ += 6;
         position += c.advance * size;
     }
-}
-
-Renderer *Font::renderer() const {
-    return renderer_;
 }
 
 }  // namespace engine

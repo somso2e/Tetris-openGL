@@ -7,8 +7,6 @@
 
 namespace pybind11::detail {
 
-// glm::vec <-> tuple. Any sequence of numbers of the right length is accepted
-// from Python, a tuple is returned.
 template <glm::length_t L, typename T, glm::qualifier Q>
 struct type_caster<glm::vec<L, T, Q>> {
     using Vec = glm::vec<L, T, Q>;

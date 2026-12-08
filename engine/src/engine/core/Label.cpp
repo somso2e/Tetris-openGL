@@ -1,22 +1,20 @@
 #include "Label.hpp"
 
+#include "engine/utils/logging.hpp"
+
+#include <cmath>
+
 namespace engine {
 
 Label::Label(Font *font)
-    : Object(font->renderer())
-    , font_(font) {
+    : font_(font) {
 }
 
-Label::Label(const std::unique_ptr<Font> &font)
-    : Label(font.get()) {
-}
-
-Label::Label(const std::unique_ptr<Font> &font, const std::string &text,
-             const glm::vec2 &position, const glm::vec2 &size,
-             const glm::vec4 &color, Font::HorizontalAlignment hAlign,
-             Font::VerticalAlignment vAlign)
-    : Object(font->renderer())
-    , font_(font.get())
+Label::Label(const std::string &text, const glm::vec2 &position,
+             const glm::vec2 &size, const glm::vec4 &color,
+             Font::HorizontalAlignment hAlign, Font::VerticalAlignment vAlign,
+             Font *font)
+    : font_(font)
     , text_(text)
     , hAlign_(hAlign)
     , vAlign_(vAlign) {
@@ -26,12 +24,14 @@ Label::Label(const std::unique_ptr<Font> &font, const std::string &text,
 }
 
 void Label::draw() {
+    assert(font_ && "Label has no font, call setFont() first");
+    if (!font_) {
+        return;
+    }
     font_->write(text_, position_, size_, color_, hAlign_, vAlign_);
 }
-
 Label &Label::setFont(Font *font) {
     font_ = font;
-    renderer_ = font->renderer();
     return *this;
 }
 
@@ -52,6 +52,10 @@ Label &Label::setPosition(const glm::vec2 &position) {
 Label &Label::setSize(const glm::vec2 &size) {
     size_ = size;
     return *this;
+}
+
+Label &Label::setSize(float size) {
+    return setSize(glm::vec2(size));
 }
 
 Label &Label::setColor(const glm::vec4 &color) {

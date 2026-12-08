@@ -1,5 +1,4 @@
 #pragma once
-#include "Renderer.hpp"
 
 #include <glm/glm.hpp>
 
@@ -9,7 +8,7 @@ namespace engine {
 
 class Font final {
 public:
-    Font(Renderer *renderer);
+    Font() = default;
     void init(const std::string &path, int height);
     enum class HorizontalAlignment {
         LEFT,
@@ -27,10 +26,7 @@ public:
         HorizontalAlignment horizontalAlignment = HorizontalAlignment::LEFT,
         VerticalAlignment verticalAlignment = VerticalAlignment::TOP);
 
-    Renderer *renderer() const;
-
 private:
-    Renderer *renderer_;
     float textureIndex_;
 
     unsigned int textureWidth_ = 0;

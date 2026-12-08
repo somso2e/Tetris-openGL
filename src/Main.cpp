@@ -5,7 +5,6 @@
 
 namespace {
 
-// res/ and settings.json are next to the executable
 std::filesystem::path executableDir(const char *argv0) {
     std::error_code error;
     const auto path = std::filesystem::canonical("/proc/self/exe", error);

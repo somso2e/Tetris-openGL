@@ -1,86 +1,89 @@
 #include "HotkeysScreen.hpp"
 
-#include "engine/utils/utils.hpp"
+#include "engine/graphics/Color.hpp"
+#include "Layout.hpp"
 #include "ScreenManager.hpp"
 
 using AppState = ScreenManager::AppState;
 
 HotkeysScreen::HotkeysScreen(ScreenManager &screenManager)
-    : Screen(screenManager)
+    : AbstractScreen(screenManager)
     , arrowUpTextureID_(0)
     , arrowDownTextureID_(0)
     , highlightedSettingsInd_(0)
     , inputCustomHotkey_(GLFW_KEY_UNKNOWN)
     , topModuleInd_(0)
     , invalidCustomHotkey_(false)
-    , menuHighlighted_(false)
-    , resetBtn_(engine::LabeledBox(screenManager_.smallText()))
-    , applyBtn_(engine::LabeledBox(screenManager_.smallText()))
-    , menuBtn_(engine::LabeledBox(screenManager_.smallText()))
-    , invalidLabel_(engine::Label(screenManager_.smallText()))
-    , arrowUp_(engine::Rectangle(&screenManager_.renderer()))
-    , arrowDown_(engine::Rectangle(&screenManager_.renderer())) {
-    engine::Renderer &renderer = screenManager_.renderer();
-    const auto &font = screenManager_.smallText();
-    arrowUpTextureID_ = renderer.loadTexture(
+    , menuHighlighted_(false) {
+    auto &font = screenManager_.smallFont();
+    arrowUpTextureID_ = engine::renderer().loadTexture(
         screenManager_.resourcePath("res/textures/ArrowUp.png").c_str());
-    arrowDownTextureID_ = renderer.loadTexture(
+    arrowDownTextureID_ = engine::renderer().loadTexture(
         screenManager_.resourcePath("res/textures/ArrowDown.png").c_str());
 
-    // Rows, their positions are set in render() since the list scrolls
-    for (const auto &[action, key] : settings().hotkeys_) {
-        nameBoxes_.emplace_back(font);
+    constexpr float FONT_SIZE = layout::FONT_SIZE * 0.9f;
+
+    for (const auto &[action, key] : settings().bindings()) {
+        nameBoxes_.emplace_back();
         nameBoxes_.back()
-            .setText(settings().actionName(action))
-            .setSize(SETTINGS_BOX_SIZE)
+            .setFont(&font)
+            .setText(settings().bindingName(action))
+            .setTextColor(engine::color::WHITE)
+            .setSize(layout::TABLE_CELL_SIZE)
             .setColor(Color::GRAY2)
             .setTextSize(FONT_SIZE)
             .setPadding(2.5f);
 
-        keyBoxes_.emplace_back(font);
+        keyBoxes_.emplace_back();
         keyBoxes_.back()
-            .setSize(SETTINGS_BOX_SIZE)
+            .setFont(&font)
+            .setSize(layout::TABLE_CELL_SIZE)
             .setColor(Color::GRAY1)
             .setTextSize(FONT_SIZE)
             .setPadding(2.5f);
     }
 
-    const auto wideSize = SETTINGS_BOX_SIZE * glm::vec2(2.0f, 1.0f);
+    const auto WIDE_SIZE = layout::TABLE_CELL_SIZE * glm::vec2(2.0f, 1.0f);
     resetBtn_.setText("RESET TO DEFAULT")
-        .setSize(wideSize)
+        .setFont(&font)
+        .setSize(WIDE_SIZE)
         .setColor(Color::GRAY2)
         .setTextSize(FONT_SIZE)
         .setPadding(2.5f);
     applyBtn_.setText("APPLY")
-        .setSize(wideSize)
+        .setFont(&font)
+        .setSize(WIDE_SIZE)
         .setColor(Color::GRAY2)
         .setTextSize(FONT_SIZE)
         .setPadding(2.5f);
 
     menuBtn_.setText("MENU")
+        .setFont(&font)
         .setPosition(glm::vec2(5.0f))
-        .setSize(glm::vec2(SETTINGS_BOX_SIZE.x / 3, SETTINGS_BOX_SIZE.y))
+        .setSize(
+            glm::vec2(layout::TABLE_CELL_SIZE.x / 3, layout::TABLE_CELL_SIZE.y))
         .setColor(Color::GRAY1)
         .setTextSize(FONT_SIZE)
         .setBorderColor(Color::GRAY3)
         .setPadding(5.0f);
 
     invalidLabel_.setText("INVALID!")
+        .setFont(&font)
         .setSize(FONT_SIZE)
-        .setColor(Color::RED)
+        .setColor(engine::color::RED)
         .setHorizontalAlignment(engine::Font::HorizontalAlignment::LEFT)
         .setVerticalAlignment(engine::Font::VerticalAlignment::CENTER);
 
-    // Left of the list, around the middle of the screen
     const auto arrowsPos =
-        engine::relative(0.5f, 0.5f) -
-        glm::vec2(SETTINGS_BOX_SIZE.x + SETTINGS_BOX_SIZE.y * 2.0f, 0.0f);
-    arrowUp_.setPosition(arrowsPos - glm::vec2(0.0f, SETTINGS_BOX_SIZE.y))
-        .setSize(glm::vec2(SETTINGS_BOX_SIZE.y))
+        layout::CENTER -
+        glm::vec2(layout::TABLE_CELL_SIZE.x + layout::TABLE_CELL_SIZE.y * 2.0f,
+                  0.0f);
+    arrowUp_.setPosition(arrowsPos - glm::vec2(0.0f, layout::TABLE_CELL_SIZE.y))
+        .setSize(layout::TABLE_CELL_SIZE.y)
         .setColor(Color::GRAY)
         .setTextureID(arrowUpTextureID_);
     arrowDown_.setPosition(arrowsPos)
-        .setSize(glm::vec2(SETTINGS_BOX_SIZE.y))
+        .setSize(layout::TABLE_CELL_SIZE.y)
         .setColor(Color::GRAY)
         .setTextureID(arrowDownTextureID_);
 
@@ -88,13 +91,13 @@ HotkeysScreen::HotkeysScreen(ScreenManager &screenManager)
 }
 
 glm::vec2 HotkeysScreen::rowPosition(int index) const {
-    return SETTINGS_BOX_POS +
-           glm::vec2(0.0f, SETTINGS_BOX_SIZE.y * (index - topModuleInd_));
+    return layout::TABLE_POS +
+           glm::vec2(0.0f, layout::TABLE_CELL_SIZE.y * (index - topModuleInd_));
 }
 
 bool HotkeysScreen::isRowVisible(int index) const {
     const int row = index - topModuleInd_;
-    return 0 <= row && row < MAX_VISIBLE_SETTINGS;
+    return 0 <= row && row < layout::TABLE_ROWS;
 }
 
 void HotkeysScreen::reset() {
@@ -103,7 +106,7 @@ void HotkeysScreen::reset() {
     inputCustomHotkey_ = GLFW_KEY_UNKNOWN;
     invalidCustomHotkey_ = false;
     menuHighlighted_ = false;
-    displayHotkeys_ = settings().hotkeys_;
+    displayHotkeys_ = settings().bindings();
 }
 
 void HotkeysScreen::update() {
@@ -112,7 +115,7 @@ void HotkeysScreen::update() {
 
     if (screenManager_.state() == AppState::EDITING_HOTKEY) {
         displayHotkeys_.at(highlightedAction) = 349;
-        const int key = screenManager_.userInput().getLastPressedKey();
+        const int key = engine::userInput().getLastPressedKey();
         if (key != GLFW_KEY_UNKNOWN) {
             inputCustomHotkey_ = key;
             screenManager_.setState(AppState::CATCHED_HOTKEY);
@@ -130,7 +133,8 @@ void HotkeysScreen::update() {
                     break;
                 }
             }
-            if (inputCustomHotkey_ > 350 || inputCustomHotkey_ < 0) {
+            if (inputCustomHotkey_ > engine::UserInput::N_KEYS ||
+                inputCustomHotkey_ < 0) {
                 invalidCustomHotkey_ = true;
                 screenManager_.setState(AppState::EDITING_HOTKEY);
             }
@@ -144,7 +148,7 @@ void HotkeysScreen::update() {
 }
 
 void HotkeysScreen::render() {
-    if (highlightedSettingsInd_ > topModuleInd_ + MAX_VISIBLE_SETTINGS - 1) {
+    if (highlightedSettingsInd_ > topModuleInd_ + layout::TABLE_ROWS - 1) {
         topModuleInd_++;
     } else if (highlightedSettingsInd_ < topModuleInd_ && topModuleInd_ > 0) {
         topModuleInd_--;
@@ -160,10 +164,10 @@ void HotkeysScreen::render() {
         keyBoxes_[i]
             .setText(engine::UserInput::getKeyName(
                 displayHotkeys_.at(static_cast<HotkeyAction>(i))))
-            .setPosition(rowPosition(i) + glm::vec2(SETTINGS_BOX_SIZE.x, 0.0f))
+            .setPosition(rowPosition(i) +
+                         glm::vec2(layout::TABLE_CELL_SIZE.x, 0.0f))
             .draw();
     }
-    // RESET TO DEFAULT and APPLY come right after the hotkeys
     if (isRowVisible(nHotkeys)) {
         resetBtn_.setPosition(rowPosition(nHotkeys)).draw();
     }
@@ -177,30 +181,31 @@ void HotkeysScreen::render() {
         glm::vec4 highlightColor = Color::GRAY3;
         float thickness = 2.5f;
         if (screenManager_.state() == AppState::EDITING_HOTKEY) {
-            highlightColor = Color::WHITE;
+            highlightColor = engine::color::WHITE;
             thickness = 3.75f;
         }
 
         const auto highlightedRow = rowPosition(highlightedSettingsInd_);
         if (invalidCustomHotkey_) {
             invalidLabel_
-                .setPosition(highlightedRow +
-                             glm::vec2(SETTINGS_BOX_SIZE.x * 2.0f + 10.0f,
-                                       SETTINGS_BOX_SIZE.y / 2.0f + 10.0f))
+                .setPosition(
+                    highlightedRow +
+                    glm::vec2(layout::TABLE_CELL_SIZE.x * 2.0f + 10.0f,
+                              layout::TABLE_CELL_SIZE.y / 2.0f + 10.0f))
                 .draw();
-            highlightColor = Color::RED;
+            highlightColor = engine::color::RED;
         }
 
         // Spans both boxes of the row, so it can't be a border of one of them
-        screenManager_.drawHighlightSelection(
-            highlightedRow, SETTINGS_BOX_SIZE * glm::vec2(2.0f, 1.0f),
+        engine::renderer().drawOutline(
+            highlightedRow, layout::TABLE_CELL_SIZE * glm::vec2(2.0f, 1.0f),
             thickness * 2, highlightColor);
     }
 
     if (topModuleInd_ != 0) {
         arrowUp_.draw();
     }
-    if (topModuleInd_ != nHotkeys - MAX_VISIBLE_SETTINGS + 2) {
+    if (topModuleInd_ != nHotkeys - layout::TABLE_ROWS + 2) {
         arrowDown_.draw();
     }
 }
@@ -210,7 +215,7 @@ void HotkeysScreen::processInput() {
     if (screenManager_.state() != AppState::HOTKEY_MENU) {
         return;
     }
-    engine::UserInput &userInput = screenManager_.userInput();
+    engine::UserInput &userInput = engine::userInput();
     const int nHotkeys = displayHotkeys_.size();
 
     // if the last input key wasn't released, don't check for any more key presses as it may cause problems
@@ -232,15 +237,13 @@ void HotkeysScreen::processInput() {
             screenManager_.setState(AppState::MAIN_MENU);
         }
     } else {
-        if (userInput.isKeyPressed(
-                settings().hotkey(HotkeyAction::MAIN_MENU))) {
+        if (userInput.isHotkeyPressed(HotkeyAction::MAIN_MENU)) {
             reset();
             screenManager_.setState(AppState::MAIN_MENU);
         }  // to "menu" button
         else if (userInput.isKeyPressed(GLFW_KEY_LEFT)) {
             menuHighlighted_ = true;
-        } else if (userInput.isKeyPressed(
-                       settings().hotkey(HotkeyAction::OPEN_SETTINGS))) {
+        } else if (userInput.isHotkeyPressed(HotkeyAction::OPEN_SETTINGS)) {
             // Back to game
             reset();
             screenManager_.setState(AppState::COUNTDOWN);
@@ -258,11 +261,11 @@ void HotkeysScreen::processInput() {
         } else if (userInput.isKeyPressed(GLFW_KEY_ENTER)) {
             // RESET TO DEFAULT was chosen
             if (highlightedSettingsInd_ == nHotkeys) {
-                displayHotkeys_ = settings().defaultHotkeys_;
+                displayHotkeys_ = settings().defaultBindings();
             }  // APPLY was chosen
             else if (highlightedSettingsInd_ == nHotkeys + 1) {
                 // Save the new settings to the json file
-                settings().update(displayHotkeys_);
+                settings().setBindings(displayHotkeys_);
 
                 reset();
 

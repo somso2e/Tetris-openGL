@@ -1,12 +1,11 @@
 #pragma once
+#include "AbstractScreen.hpp"
 #include "engine/core/Label.hpp"
 #include "engine/core/LabeledBox.hpp"
-#include "engine/graphics/Renderer.hpp"
-#include "Screen.hpp"
 
 #include <array>
 
-class MainMenuScreen final : public Screen {
+class MainMenuScreen final : public AbstractScreen {
 public:
     explicit MainMenuScreen(ScreenManager &screenManager);
 
@@ -15,9 +14,7 @@ public:
     void processInput() override;
 
 private:
-    static constexpr glm::vec2 DEFAULT_FONT_SIZE =
-        glm::vec2(engine::Renderer::WINDOW_HEIGHT / 20.0f);
-
+    void activate(int index);
     int highlightedInd_;
 
     engine::Label title_;

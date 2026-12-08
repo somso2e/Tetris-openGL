@@ -21,6 +21,7 @@ add_library(tetris_game STATIC ${TETRIS_SOURCES})
 set_target_properties(tetris_game PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(tetris_game PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(tetris_game PUBLIC engine)
+target_compile_features(tetris_game PUBLIC cxx_std_23)
 
 add_executable(tetris ${CMAKE_SOURCE_DIR}/src/Main.cpp)
 target_link_libraries(tetris PRIVATE tetris_game)

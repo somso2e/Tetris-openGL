@@ -9,8 +9,6 @@ public:
     Window();
     ~Window();
 
-    // Initializes GLFW, creates the window and loads OpenGL.
-    // Returns 0 on success, -1 on failure.
     int init(int width, int height, const char *title);
 
     bool shouldClose() const;
@@ -19,8 +17,8 @@ public:
 
     GLFWwindow *getHandle() const;
 
-    // Call after init()
     void setIcon(const char *iconFilePath);
+    void attachInput();
 
 private:
     static void windowSizeCallback(GLFWwindow *window, int width, int height);

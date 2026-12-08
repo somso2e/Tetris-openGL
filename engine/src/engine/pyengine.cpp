@@ -4,6 +4,7 @@
 #include "engine/core/Rectangle.hpp"
 #include "engine/core/UserInput.hpp"
 #include "engine/core/Window.hpp"
+#include "engine/graphics/Color.hpp"
 #include "engine/graphics/Font.hpp"
 #include "engine/graphics/Renderer.hpp"
 #include "engine/PybindGlm.hpp"
@@ -29,7 +30,6 @@ using engine::Window;
 
 namespace {
 
-// Setters return the object itself, so Python can chain them too
 constexpr auto SELF = py::return_value_policy::reference;
 
 void bindWindow(py::module_ &m) {
@@ -54,19 +54,8 @@ void bindWindow(py::module_ &m) {
                 window.setIcon(path.c_str());
             },
             py::arg("path"))
-        // In C++ the application forwards GLFW key events to UserInput itself
-        .def(
-            "attach_input",
-            [](Window &window, UserInput &input) {
-                glfwSetWindowUserPointer(window.getHandle(), &input);
-                glfwSetKeyCallback(window.getHandle(), [](GLFWwindow *handle,
-                                                          int key, int,
-                                                          int action, int) {
-                    static_cast<UserInput *>(glfwGetWindowUserPointer(handle))
-                        ->onKey(key, action);
-                });
-            },
-            py::arg("input"), py::keep_alive<1, 2>());
+        .def("attach_input", &Window::attachInput,
+             "Sends this window's keyboard and mouse events to user_input()");
 }
 
 void bindRenderer(py::module_ &m) {
@@ -94,7 +83,9 @@ void bindRenderer(py::module_ &m) {
         .def("draw_quad",
              py::overload_cast<const glm::vec2 &, const glm::vec2 &, GLuint>(
                  &Renderer::drawQuad),
-             py::arg("position"), py::arg("size"), py::arg("texture_id"));
+             py::arg("position"), py::arg("size"), py::arg("texture_id"))
+        .def("draw_outline", &Renderer::drawOutline, py::arg("position"),
+             py::arg("size"), py::arg("thickness"), py::arg("color"));
 
     renderer.attr("WINDOW_WIDTH") = Renderer::WINDOW_WIDTH;
     renderer.attr("WINDOW_HEIGHT") = Renderer::WINDOW_HEIGHT;
@@ -113,13 +104,14 @@ void bindFont(py::module_ &m) {
         .value("CENTER", Font::VerticalAlignment::CENTER)
         .value("BOTTOM", Font::VerticalAlignment::BOTTOM);
 
-    font.def(py::init<Renderer *>(), py::arg("renderer"),
-             py::keep_alive<1, 2>())
+    font.def(py::init<>())
         .def("init", &Font::init, py::arg("path"), py::arg("height"))
         .def("write", &Font::write, py::arg("text"), py::arg("position"),
              py::arg("size"), py::arg("color"),
-             py::arg("horizontal_alignment") = Font::HorizontalAlignment::LEFT,
-             py::arg("vertical_alignment") = Font::VerticalAlignment::TOP);
+             py::arg_v("horizontal_alignment", Font::HorizontalAlignment::LEFT,
+                       "Font.HorizontalAlignment.LEFT"),
+             py::arg_v("vertical_alignment", Font::VerticalAlignment::TOP,
+                       "Font.VerticalAlignment.TOP"));
 }
 
 void bindObjects(py::module_ &m) {
@@ -143,18 +135,18 @@ void bindObjects(py::module_ &m) {
         .def_property_readonly("anchor", &Object::anchor);
 
     py::class_<Rectangle, Object>(m, "Rectangle")
-        .def(py::init<Renderer *>(), py::arg("renderer"),
-             py::keep_alive<1, 2>())
-        .def(py::init<Renderer *, const glm::vec2 &, const glm::vec2 &,
-                      const glm::vec4 &, GLuint>(),
-             py::arg("renderer"), py::arg("position"), py::arg("size"),
-             py::arg("color") = glm::vec4(1.0f), py::arg("texture_id") = 0,
-             py::keep_alive<1, 2>())
+        .def(py::init<>())
+        .def(py::init<const glm::vec2 &, const glm::vec2 &, const glm::vec4 &,
+                      GLuint>(),
+             py::arg("position"), py::arg("size"),
+             py::arg("color") = engine::color::WHITE, py::arg("texture_id") = 0)
         .def("set_position", &Rectangle::setPosition, SELF)
         .def("set_anchor", &Rectangle::setAnchor, SELF)
         .def("anchor_center", &Rectangle::anchorCenter, SELF)
         .def("anchor_top_left", &Rectangle::anchorTopLeft, SELF)
-        .def("set_size", &Rectangle::setSize, SELF)
+        .def("set_size",
+             py::overload_cast<const glm::vec2 &>(&Rectangle::setSize), SELF)
+        .def("set_size", py::overload_cast<float>(&Rectangle::setSize), SELF)
         .def("set_color", &Rectangle::setColor, SELF)
         .def("set_texture_id", &Rectangle::setTextureID, SELF)
         .def("set_border_thickness", &Rectangle::setBorderThickness, SELF)
@@ -181,15 +173,19 @@ void bindObjects(py::module_ &m) {
                 return label;
             }),
             py::arg("font"), py::arg("text"), py::arg("position"),
-            py::arg("size"), py::arg("color") = glm::vec4(1.0f),
-            py::arg("horizontal_alignment") = Font::HorizontalAlignment::CENTER,
-            py::arg("vertical_alignment") = Font::VerticalAlignment::TOP,
+            py::arg("size"), py::arg("color") = engine::color::WHITE,
+            py::arg_v("horizontal_alignment", Font::HorizontalAlignment::CENTER,
+                      "Font.HorizontalAlignment.CENTER"),
+            py::arg_v("vertical_alignment", Font::VerticalAlignment::TOP,
+                      "Font.VerticalAlignment.TOP"),
             py::keep_alive<1, 2>())
         .def("set_font", py::overload_cast<Font *>(&Label::setFont), SELF,
              py::keep_alive<1, 2>())
         .def("set_text", &Label::setText, SELF)
         .def("set_position", &Label::setPosition, SELF)
-        .def("set_size", &Label::setSize, SELF)
+        .def("set_size", py::overload_cast<const glm::vec2 &>(&Label::setSize),
+             SELF)
+        .def("set_size", py::overload_cast<float>(&Label::setSize), SELF)
         .def("set_color", &Label::setColor, SELF)
         .def("set_horizontal_alignment", &Label::setHorizontalAlignment, SELF)
         .def("set_vertical_alignment", &Label::setVerticalAlignment, SELF)
@@ -215,7 +211,11 @@ void bindObjects(py::module_ &m) {
         .def("set_font", py::overload_cast<Font *>(&LabeledBox::setFont), SELF,
              py::keep_alive<1, 2>())
         .def("set_text", &LabeledBox::setText, SELF)
-        .def("set_text_size", &LabeledBox::setTextSize, SELF)
+        .def("set_text_size",
+             py::overload_cast<const glm::vec2 &>(&LabeledBox::setTextSize),
+             SELF)
+        .def("set_text_size",
+             py::overload_cast<float>(&LabeledBox::setTextSize), SELF)
         .def("set_text_color", &LabeledBox::setTextColor, SELF)
         .def("set_horizontal_alignment", &LabeledBox::setHorizontalAlignment,
              SELF)
@@ -229,17 +229,34 @@ void bindObjects(py::module_ &m) {
 }
 
 void bindUserInput(py::module_ &m) {
-    py::class_<UserInput>(m, "UserInput")
-        .def(py::init<>())
+    // A singleton: Python never owns or deletes it
+    py::class_<UserInput, std::unique_ptr<UserInput, py::nodelete>>(m,
+                                                                    "UserInput")
         .def("is_key_pressed", &UserInput::isKeyPressed, py::arg("key"))
         .def("is_key_held", &UserInput::isKeyHeld, py::arg("key"),
              py::arg("repeat_interval") = 0.033,
              py::arg("repeat_delay") = 0.150)
         .def("is_key_released", &UserInput::isKeyReleased, py::arg("key"))
+        .def("bind", &UserInput::bind, py::arg("id"), py::arg("key"))
+        .def("is_hotkey_pressed", &UserInput::isHotkeyPressed, py::arg("id"))
+        .def("is_hotkey_held", &UserInput::isHotkeyHeld, py::arg("id"),
+             py::arg("repeat_interval") = 0.033,
+             py::arg("repeat_delay") = 0.150)
+        .def("is_hotkey_released", &UserInput::isHotkeyReleased, py::arg("id"))
+        .def("hotkey_name", &UserInput::getHotkeyName, py::arg("id"))
+        .def("is_left_mouse_pressed", &UserInput::isLeftMousePressed)
+        .def("is_right_mouse_pressed", &UserInput::isRightMousePressed)
+        .def_property_readonly("mouse_pos", &UserInput::mousePos)
         .def("on_key", &UserInput::onKey, py::arg("key"), py::arg("action"))
+        .def("on_mouse_move", &UserInput::onMouseMove, py::arg("x"),
+             py::arg("y"))
+        .def("on_mouse_button", &UserInput::onMouseButton, py::arg("button"),
+             py::arg("action"))
         // A method, not a property: reading it marks the key as processed
         .def("last_pressed_key", &UserInput::getLastPressedKey)
         .def_static("key_name", &UserInput::getKeyName, py::arg("key"));
+
+    m.def("user_input", &engine::userInput, py::return_value_policy::reference);
 }
 
 }  // namespace
@@ -252,6 +269,28 @@ PYBIND11_MODULE(engine, m) {
     bindFont(m);
     bindObjects(m);
     bindUserInput(m);
+
+    m.def(
+        "set_current_renderer",
+        [m](py::object renderer) mutable {
+            engine::setCurrentRenderer(
+                renderer.is_none() ? nullptr : renderer.cast<Renderer *>());
+            // Holds a reference so Python can't free the current renderer
+            m.attr("_current_renderer") = renderer;
+        },
+        py::arg("renderer").none(true),
+        "Renderer used to draw objects and load fonts. Set to None before "
+        "deleting it.");
+    auto color = m.def_submodule("color", "Basic colors as (r, g, b, a)");
+    color.attr("BLACK") = engine::color::BLACK;
+    color.attr("WHITE") = engine::color::WHITE;
+    color.attr("GRAY") = engine::color::GRAY;
+    color.attr("RED") = engine::color::RED;
+    color.attr("GREEN") = engine::color::GREEN;
+    color.attr("BLUE") = engine::color::BLUE;
+    color.attr("YELLOW") = engine::color::YELLOW;
+    color.attr("CYAN") = engine::color::CYAN;
+    color.attr("MAGENTA") = engine::color::MAGENTA;
 
     m.def("relative", &engine::relative, py::arg("x"), py::arg("y"),
           "Position or size as a fraction of the window");

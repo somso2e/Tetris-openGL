@@ -10,15 +10,17 @@
 
 #include <array>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <unordered_set>
+#include <vector>
 
 namespace py = pybind11;
 
 namespace {
 
-// Like ColorGrid, but only whether each cell is filled
 template <std::size_t size_x, std::size_t size_y>
 using BoolGrid = Grid<size_x, size_y, bool>;
 
@@ -33,7 +35,6 @@ BoolGrid<size_x, size_y> toBoolGrid(const ColorGrid<size_x, size_y> &grid) {
     return result;
 }
 
-// numpy array of shape (size_x, size_y, 4)
 template <std::size_t size_x, std::size_t size_y>
 py::array_t<float> toArray(const ColorGrid<size_x, size_y> &grid) {
     py::array_t<float> array({size_x, size_y, std::size_t(4)});
@@ -48,7 +49,6 @@ py::array_t<float> toArray(const ColorGrid<size_x, size_y> &grid) {
     return array;
 }
 
-// numpy array of shape (size_x, size_y)
 template <std::size_t size_x, std::size_t size_y>
 py::array_t<bool> toArray(const BoolGrid<size_x, size_y> &grid) {
     py::array_t<bool> array({size_x, size_y});
@@ -61,7 +61,6 @@ py::array_t<bool> toArray(const BoolGrid<size_x, size_y> &grid) {
     return array;
 }
 
-// The placed blocks plus the active tetromino
 Logic::ColorMap displayMap(const Logic &logic) {
     Logic::ColorMap map = logic.getMap();
     const Tetromino &active = logic.getActiveTetromino();
@@ -143,11 +142,24 @@ void bindLogic(py::module_ &m) {
     logic.attr("MAP_ROWS") = py::int_(Logic::MAP_ROWS);
     logic.attr("N_NEXT_TETROMINOES") = py::int_(Logic::N_NEXT_TETROMINOES);
 
-    // Tetrominoes and maps are copies: they don't change as the game goes on
     logic.def(py::init<>())
         .def("reset", &Logic::reset)
         .def("update", &Logic::update, py::arg("delta_time"))
         .def("input", &Logic::input, py::arg("action"))
+        .def("seed", &Logic::setSeed, py::arg("seed"),
+             "Makes the order of the pieces repeatable. Call before reset().")
+        .def("copy",
+             [](const Logic &logic) {
+                 return Logic(logic);
+             })
+        .def("__copy__",
+             [](const Logic &logic) {
+                 return Logic(logic);
+             })
+        .def("__deepcopy__",
+             [](const Logic &logic, py::dict) {
+                 return Logic(logic);
+             })
         .def_property("game_mode", &Logic::getGameMode, &Logic::setGameMode)
         .def_property_readonly("status", &Logic::getStatus)
         .def_property_readonly("map",
@@ -178,6 +190,14 @@ void bindLogic(py::module_ &m) {
         .def_property_readonly("lines_cleared", &Logic::getTotalLinesCleared);
 }
 
+std::map<HotkeyAction, int> byAction(const HotkeysList &bindings) {
+    std::map<HotkeyAction, int> result;
+    for (const auto &[id, key] : bindings) {
+        result[static_cast<HotkeyAction>(id)] = key;
+    }
+    return result;
+}
+
 void bindSettings(py::module_ &m) {
     py::enum_<HotkeyAction>(m, "HotkeyAction")
         .value("MOVE_RIGHT", HotkeyAction::MOVE_RIGHT)
@@ -206,18 +226,34 @@ void bindSettings(py::module_ &m) {
                  settings.init();
              })
         .def("save", &Settings::save)
-        .def("update", &Settings::update, py::arg("hotkeys"))
-        .def("hotkey", &Settings::hotkey, py::arg("action"))
-        .def("action_name", &Settings::actionName, py::arg("action"))
+        .def(
+            "update",
+            [](Settings &settings, const std::map<HotkeyAction, int> &hotkeys) {
+                HotkeysList bindings(hotkeys.begin(), hotkeys.end());
+                settings.setBindings(bindings);
+            },
+            py::arg("hotkeys"))
+        .def(
+            "hotkey",
+            [](const Settings &settings, HotkeyAction action) {
+                return settings.binding(action);
+            },
+            py::arg("action"))
+        .def(
+            "action_name",
+            [](const Settings &settings, HotkeyAction action) {
+                return settings.bindingName(action);
+            },
+            py::arg("action"))
         .def("record_score", &Settings::recordScore, py::arg("score"))
         .def("record_time", &Settings::recordTime, py::arg("time"))
         .def_property_readonly("hotkeys",
                                [](const Settings &settings) {
-                                   return settings.hotkeys_;
+                                   return byAction(settings.bindings());
                                })
         .def_property_readonly("default_hotkeys",
                                [](const Settings &settings) {
-                                   return settings.defaultHotkeys_;
+                                   return byAction(settings.defaultBindings());
                                })
         .def_property_readonly("arr", &Settings::arr)
         .def_property_readonly("das", &Settings::das)
@@ -231,9 +267,128 @@ void bindSettings(py::module_ &m) {
     m.def("settings", &settings, py::return_value_policy::reference);
 }
 
+// Every distinct hard drop of the active piece, simulated on copies of the
+// logic. Mirrors placements_python() in ai/tetris_env.py.
+
+constexpr int N_ROTATIONS = 4;
+constexpr int N_FEATURES =
+    5;  // lines, holes, bumpiness, aggregate height, max height
+
+py::dict findPlacements(const Logic &logic) {
+    constexpr int columns = Logic::MAP_COLUMNS;
+    constexpr int rows = Logic::MAP_ROWS;
+    constexpr int cells = columns * rows;
+
+    std::vector<int64_t> actions;
+    std::vector<Logic> results;
+    std::vector<bool> boards;  // row 0 at the top, like boolmap.T
+    std::vector<int32_t> lines, heights, holes;
+    std::vector<bool> gameOver;
+    std::vector<float> features;
+    std::unordered_set<std::string> seen;
+
+    const int rotations =
+        logic.getActiveTetromino().type == TetrominoType::O ? 1 : N_ROTATIONS;
+    for (int rotation = 0; rotation < rotations; rotation++) {
+        Logic piece = logic;
+        for (int i = 0; i < rotation; i++) {
+            piece.input(Logic::Action::ROTATE_R);
+        }
+        while (true) {
+            const Point before = piece.getActiveTetromino().pos;
+            piece.input(Logic::Action::MOVE_LEFT);
+            if (piece.getActiveTetromino().pos == before) {
+                break;
+            }
+        }
+        for (int column = 0; column < columns; column++) {
+            if (column > 0) {
+                const Point before = piece.getActiveTetromino().pos;
+                piece.input(Logic::Action::MOVE_RIGHT);
+                if (piece.getActiveTetromino().pos == before) {
+                    break;
+                }
+            }
+            Logic after = piece;
+            const uint32_t linesBefore = after.getTotalLinesCleared();
+            after.input(Logic::Action::HARD_DROP);
+            after.update(0.0);  // locks the piece and spawns the next
+            after.update(0.0);  // clears the full rows
+
+            const auto &map = after.getMap();
+            std::string key(cells, '\0');
+            for (int y = 0; y < rows; y++) {
+                for (int x = 0; x < columns; x++) {
+                    key[y * columns + x] = map[x][y] != Color::EMPTY;
+                }
+            }
+            if (!seen.insert(key).second) {
+                continue;
+            }
+
+            const int32_t cleared = static_cast<int32_t>(
+                after.getTotalLinesCleared() - linesBefore);
+            int32_t totalHoles = 0, bumpiness = 0, totalHeight = 0,
+                    maxHeight = 0;
+            int32_t previousHeight = 0;
+            for (int x = 0; x < columns; x++) {
+                int32_t height = 0, filled = 0;
+                for (int y = 0; y < rows; y++) {
+                    if (key[y * columns + x]) {
+                        if (height == 0) {
+                            height = rows - y;
+                        }
+                        filled++;
+                    }
+                }
+                // Cells below the top block are either filled or holes
+                heights.push_back(height);
+                holes.push_back(height - filled);
+                totalHoles += height - filled;
+                totalHeight += height;
+                maxHeight = std::max(maxHeight, height);
+                if (x > 0) {
+                    bumpiness += std::abs(height - previousHeight);
+                }
+                previousHeight = height;
+            }
+
+            actions.push_back(rotation * columns + column);
+            for (char cell : key) {
+                boards.push_back(cell != 0);
+            }
+            lines.push_back(cleared);
+            gameOver.push_back(after.getStatus() == Logic::Status::GAME_OVER);
+            features.insert(
+                features.end(),
+                {static_cast<float>(cleared), static_cast<float>(totalHoles),
+                 static_cast<float>(bumpiness), static_cast<float>(totalHeight),
+                 static_cast<float>(maxHeight)});
+            results.push_back(std::move(after));
+        }
+    }
+
+    const auto n = static_cast<py::ssize_t>(actions.size());
+    auto toArray = [](const auto &values, std::vector<py::ssize_t> shape) {
+        using T = typename std::decay_t<decltype(values)>::value_type;
+        py::array_t<T> array(shape);
+        std::copy(values.begin(), values.end(), array.mutable_data());
+        return array;
+    };
+    py::dict result;
+    result["actions"] = toArray(actions, {n});
+    result["boards"] = toArray(boards, {n, rows, columns});
+    result["lines"] = toArray(lines, {n});
+    result["game_over"] = toArray(gameOver, {n});
+    result["heights"] = toArray(heights, {n, columns});
+    result["holes"] = toArray(holes, {n, columns});
+    result["features"] = toArray(features, {n, N_FEATURES});
+    result["logics"] = py::cast(std::move(results));
+    return result;
+}
+
 void bindTetris(py::module_ &m) {
     py::class_<Application>(m, "Tetris")
-        // res/ and settings.json are looked up next to this module
         .def(py::init([]() {
             const auto file = py::module_::import("tetris")
                                   .attr("__file__")
@@ -265,4 +420,10 @@ PYBIND11_MODULE(tetris, m) {
     bindLogic(m);
     bindSettings(m);
     bindTetris(m);
+
+    m.def("placements", &findPlacements, py::arg("logic"),
+          "Every distinct hard drop of the active piece (rotation x column), "
+          "simulated on copies. Returns a dict of numpy arrays (actions, "
+          "boards, lines, game_over, heights, holes, features) and the "
+          "resulting games (logics).");
 }

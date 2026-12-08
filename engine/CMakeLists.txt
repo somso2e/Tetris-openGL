@@ -26,7 +26,7 @@ add_library(engine SHARED
     ${ENGINE_SOURCES}
     ${ENGINE_DEPENDENCIES}/glad/src/glad.c)
 
-target_compile_features(engine PUBLIC cxx_std_20)
+target_compile_features(engine PUBLIC cxx_std_23)
 
 target_include_directories(engine PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
@@ -60,14 +60,13 @@ add_dependencies(engine engine_resources)
 # (pick another one with -DPython_EXECUTABLE=...). Skipped with a warning if
 # it isn't installed.
 function(engine_add_python_stubs target module)
-    if(NOT DEFINED ENGINE_HAS_STUBGEN)
+    # Only a success is cached, so installing it later and reconfiguring works
+    if(NOT ENGINE_HAS_STUBGEN)
         execute_process(
             COMMAND ${Python_EXECUTABLE} -c "import pybind11_stubgen"
             RESULT_VARIABLE result OUTPUT_QUIET ERROR_QUIET)
         if(result EQUAL 0)
             set(ENGINE_HAS_STUBGEN ON CACHE INTERNAL "")
-        else()
-            set(ENGINE_HAS_STUBGEN OFF CACHE INTERNAL "")
         endif()
     endif()
     if(NOT ENGINE_HAS_STUBGEN)

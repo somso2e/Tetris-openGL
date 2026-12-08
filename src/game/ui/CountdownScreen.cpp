@@ -1,6 +1,7 @@
 #include "CountdownScreen.hpp"
 
 #include "engine/utils/utils.hpp"
+#include "Layout.hpp"
 #include "ScreenManager.hpp"
 
 using AppState = ScreenManager::AppState;
@@ -8,10 +9,10 @@ using AppState = ScreenManager::AppState;
 CountdownScreen::CountdownScreen(ScreenManager &screenManager)
     : OverlayScreen(screenManager)
     , countDownInd_(0)
-    , countDownTimer_(0.0)
-    , countDownText_(engine::Label(screenManager_.bigText())) {
-    countDownText_.setPosition(engine::relative(0.5f, 0.5f))
-        .setSize(glm::vec2(engine::Renderer::WINDOW_HEIGHT / 4.0f))
+    , countDownTimer_(0.0) {
+    countDownText_.setPosition(layout::CENTER)
+        .setFont(&screenManager_.bigFont())
+        .setSize(layout::TITLE_SIZE)
         .setHorizontalAlignment(engine::Font::HorizontalAlignment::CENTER)
         .setVerticalAlignment(engine::Font::VerticalAlignment::CENTER);
 }

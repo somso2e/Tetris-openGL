@@ -1,6 +1,8 @@
 #include "Window.hpp"
 
 #include "engine/core/Error.hpp"
+#include "engine/core/UserInput.hpp"
+#include "engine/graphics/Renderer.hpp"
 #include "engine/utils/logging.hpp"
 
 #include <stb/stb_image.h>
@@ -93,6 +95,28 @@ void Window::swapBuffers() {
 
 void Window::pollEvents() {
     glfwPollEvents();
+}
+
+void Window::attachInput() {
+    glfwSetKeyCallback(handle_,
+                       [](GLFWwindow *, int key, int, int action, int) {
+                           userInput().onKey(key, action);
+                       });
+    glfwSetMouseButtonCallback(handle_,
+                               [](GLFWwindow *, int button, int action, int) {
+                                   userInput().onMouseButton(button, action);
+                               });
+    glfwSetCursorPosCallback(
+        handle_, [](GLFWwindow *window, double x, double y) {
+            int width, height;
+            glfwGetWindowSize(window, &width, &height);
+            if (width == 0 || height == 0) {
+                return;
+            }
+            // Objects are placed in the renderer's fixed size, not in window units
+            userInput().onMouseMove(x * Renderer::WINDOW_WIDTH / width,
+                                    y * Renderer::WINDOW_HEIGHT / height);
+        });
 }
 
 void Window::setIcon(const char *iconFilePath) {
